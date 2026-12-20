@@ -78,6 +78,7 @@ ADDENDUM = """
 - 너는 도구나 명령을 실행할 수 없다. 프로그램이 이미 원본을 읽어 재료(초안 HTML, 글, 쪽 그림, 원본 그림)를 준다. 점검과 「칠판용으로 만들기」(엔진 넣기)도 프로그램이 한다. 지침의 `py -3 …` 명령은 무시한다.
 - 한 번에 원본의 한 장(한 쪽) 또는 한 묶음만 맡는다. 답에는 `<section class="slide" …>…</section>`만 낸다(긴 내용은 장을 쪼개지 말고 `data-size="h2"` 같은 긴 종이로). 설명, 인사, ``` 코드 울타리, `<html>`·`<head>`·`<body>`, 엔진 줄은 쓰지 않는다.
 - 그림의 일부만 쓰려면(글과 그래프가 섞인 캡처, PDF 쪽 그림 속 그래프·도형) `<img src="받은 그림 이름" data-crop="x0 y0 x1 y1" alt="…" …>`로 쓴다. 좌표는 '받은 그림'의 픽셀 좌표다. 프로그램이 잘라 넣는다. PPT 배치 그대로일 때는 class="pp-img"와 자리(left·top·width·height)를 함께 쓴다.
+- `.pp-t` 글상자는 세로로 쌓는 상자다. 안의 글은 반드시 `<p>`나 `<div>`로 한 줄(문단)씩 감싼다. 글이나 `<span>`·`<b>`를 `.pp-t` 바로 아래에 두면 줄이 깨진다.
 - 받은 그림 이름(`media/…`, `pages/…`)만 쓴다. 없는 그림을 지어내지 않는다.
 - 확인이 필요한 곳(흐린 수식, 옮기지 못한 차트 등)은 section 안 끝에 `<!-- 메모: … -->` 한 줄로 남긴다. 답·풀이는 메모에도 쓰지 않는다.
 - 원본에 있는 글·수식·문제·빈칸은 하나도 빼지 않는다. 원본에 없는 것은 더하지 않는다.
@@ -162,6 +163,19 @@ def clean_answer(text, allow_script):
     if not allow_script:
         secs = [re.sub(r'<script\b[\s\S]*?</script\s*>', '', s, flags=re.I) for s in secs]
     return secs, memos
+
+
+PPT_RE = re.compile(r'(<div class="pp-t"[^>]*>)((?:(?!<div\b|</div>)[\s\S])*?)(</div>)')
+
+
+def wrap_pp_text(sec):
+    """.pp-t(세로 flex 상자) 바로 아래 글·인라인 요소를 <p>로 감싼다. 감싸지 않으면 배지가 늘어나고 글이 다음 줄로 밀린다."""
+    def repl(m):
+        inner = m.group(2)
+        if not inner.strip() or re.search(r'<(p|table|ul|ol|h\d)\b', inner, re.I):
+            return m.group(0)
+        return m.group(1) + '<p>' + inner.strip() + '</p>' + m.group(3)
+    return PPT_RE.sub(repl, sec)
 
 
 def set_ids(secs, base):
@@ -361,7 +375,7 @@ def run_unit(client, system, unit, opts, work, cropper, log):
         parts.append(('text', '선생님 요청: ' + opts['request']))
     answer = client.ask(system, parts)
     secs, memos = clean_answer(answer, opts.get('exploragram'))
-    secs = [cropper(s) for s in secs]
+    secs = [wrap_pp_text(cropper(s)) for s in secs]
     return secs, memos
 
 
