@@ -927,6 +927,20 @@ html:not(.ch-editing) .ch-ed-ui { display: none !important; }
 .ch-ed-gaps .ch-ed-actions { margin: 0 0 6px; }
 .ch-editing .slide .gap { cursor: pointer; }
 
+/* 여러 개 고르기·끌어 고르기·붙는 선·맞춤 단추 */
+.ch-ed-box.is-also { border: 1.5px solid #2563EB; background: rgba(37, 99, 235, .06); }
+.ch-ed-marq { position: fixed; z-index: 9050; pointer-events: none; border: 1px dashed #2563EB; background: rgba(37, 99, 235, .1); }
+.ch-ed-marq[hidden], .ch-ed-guide[hidden] { display: none; }
+.ch-ed-guide { position: fixed; z-index: 9050; pointer-events: none; }
+.ch-ed-guide.is-v { width: 0; border-left: 1px dashed #E11D74; }
+.ch-ed-guide.is-h { height: 0; border-top: 1px dashed #E11D74; }
+.ch-ed-aligns { margin: 2px 0 12px; }
+.ch-ed-align { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+.ch-ed-align button { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 34px; padding: 0; }
+.ch-ed-align button.is-text { width: auto; padding: 0 9px; font-size: 12px; }
+.ch-ed-align svg { display: block; }
+@media print { .ch-ed-marq, .ch-ed-guide { display: none !important; } }
+
 /* ---- 87-poll.css ---- */
 /* 손들기 투표 */
 .ch-poll-list { display: grid; gap: 10px; margin: 6px 0 12px; }

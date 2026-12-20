@@ -74,6 +74,7 @@ test('Alt+누르기는 같은 자리에 겹친 것을 차례로 고르고, 판�
   eq(getComputedStyle($('ttl')).pointerEvents, 'auto');
 });
 test('끌면 옮겨지고 원본에도 들어가며, 되돌리기로 돌아온다', () => {
+  E().snapOn = false;
   drag($('para'), [300, 200], [350, 220]);
   eq($('para').style.translate, '50px 20px');
   eq(src('para').style.translate, '50px 20px');
@@ -86,6 +87,7 @@ test('끌면 옮겨지고 원본에도 들어가며, 되돌리기로 돌아온�
 test('SVG 안 도형은 viewBox 배율대로 옮긴다', () => {
   drag($('rc'), [100, 300], [140, 300]);   // 화면 40px = viewBox 20
   eq(src('rc').style.translate, '20px');
+  E().snapOn = true;
 });
 test('두 번 눌러 고친 글은 어절 감싸기·계산값 없이 원본에 들어가고, 화면 계산값은 그대로 산다', () => {
   $('cp').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));

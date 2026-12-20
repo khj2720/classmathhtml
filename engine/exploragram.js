@@ -7286,7 +7286,11 @@ const EDIT_SVG_KIND = { text: '그림 속 글자', g: '도형 묶음', image: '�
 const Editor = {
   on: false,
   seq: 0,
-  sel: null,       // 고른 요소(화면 쪽)
+  sel: null,       // 고른 요소(화면 쪽). 여러 개를 골랐으면 마지막에 누른 것(기준)
+  sels: [],        // 고른 요소 모두(PPT처럼 Shift·Ctrl+누르기, 빈 곳에서 끌어 고르기)
+  marq: null,      // 끌어서 고르는 중: { id, x, y, base, moved }
+  clip: [],        // Ctrl+C로 복사한 원본 요소들
+  snapOn: true,    // 끌 때 옆 요소·슬라이드 가운데 선에 붙기
   hoverEl: null,
   text: null,      // 슬라이드에서 바로 고치는 중: { el, before, liveBefore, islands }
   drag: null,
@@ -7312,15 +7316,24 @@ const Editor = {
     this.bar = h('div', { class: 'ch-ed-bar ch-ed-ui', role: 'toolbar', 'aria-label': '편집 모드' },
       h('b', { text: '편집 모드' }),
       b('◀', '이전 장 (PageUp)', () => this.go(-1)), this.count, b('▶', '다음 장 (PageDown)', () => this.go(1)),
-      this.undoBtn, this.redoBtn, this.status,
+      this.undoBtn, this.redoBtn,
+      b('＋ 글상자', '새 글상자 넣기 (글을 복사해 Ctrl+V로도)', () => this.addText()),
+      b('＋ 그림', '그림 파일 넣기 (캡처를 Ctrl+V, 파일을 끌어다 놓아도)', () => this.imgPick.click()),
+      this.snapBtn = b('', '끌 때 옆 개체·가운데 선에 붙기 (끌면서 Alt: 잠깐 끄기)', () => { this.snapOn = !this.snapOn; this.syncBar(); }),
+      this.status,
       h('button', { type: 'button', class: 'is-main', text: 'HTML 저장', title: 'Ctrl+S', onclick: () => this.save() }),
       b('편집 끝내기', '수업 화면으로', () => this.toggle(false)));
+    this.imgPick = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, onchange: (e) => { this.addImages([...e.target.files]); e.target.value = ''; } });
     this.panel = h('aside', { class: 'ch-ed-panel ch-ed-ui', 'aria-label': '고른 요소 고치기' });
     this.hover = h('div', { class: 'ch-ed-box is-hover', hidden: true });
     this.label = h('span', { class: 'ch-ed-tag' });
     this.grip = h('i', { class: 'ch-ed-grip', title: '끌어서 크기 바꾸기' });
     this.box = h('div', { class: 'ch-ed-box', hidden: true }, this.label, this.grip);
-    document.body.append(this.bar, this.panel, this.hover, this.box);
+    this.also = [];   // 함께 고른 것들의 상자
+    this.marqBox = h('div', { class: 'ch-ed-marq', hidden: true });
+    this.guideX = h('div', { class: 'ch-ed-guide is-v', hidden: true });
+    this.guideY = h('div', { class: 'ch-ed-guide is-h', hidden: true });
+    document.body.append(this.imgPick, this.bar, this.panel, this.hover, this.box, this.marqBox, this.guideX, this.guideY);
     window.addEventListener('pointerdown', (e) => this.down(e), true);
     window.addEventListener('pointermove', (e) => this.move(e), true);
     window.addEventListener('pointerup', (e) => this.up(e), true);
@@ -7329,9 +7342,33 @@ const Editor = {
     window.addEventListener('dblclick', (e) => this.dbl(e), true);
     window.addEventListener('keydown', (e) => this.key(e), true);
     window.addEventListener('paste', (e) => {
-      if (!this.text || !this.text.el.contains(e.target)) return;
-      e.preventDefault();   // 다른 곳의 글꼴·색이 따라 들어오지 않게 글만 붙인다
-      document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+      if (this.text && this.text.el.contains(e.target)) {
+        e.preventDefault();   // 다른 곳의 글꼴·색이 따라 들어오지 않게 글만 붙인다
+        document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+        return;
+      }
+      if (!this.on || this.text || this.typing(e.target)) return;
+      e.preventDefault();
+      clearTimeout(this.pasteWait);
+      this.pasteFrom(e.clipboardData);
+    }, true);
+    // Ctrl+C·X: 고른 개체를 복사했다는 표시를 시스템 클립보드에도 둔다(붙일 때 캡처 그림·다른 글과 구별)
+    const mark = (e) => {
+      if (!this.on || this.text || this.typing(e.target) || !this.clip.length) return;
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', this.clipMark);
+    };
+    window.addEventListener('copy', mark, true);
+    window.addEventListener('cut', mark, true);
+    // 그림 파일을 슬라이드에 끌어다 놓기
+    window.addEventListener('dragover', (e) => { if (this.on && [...(e.dataTransfer.types || [])].includes('Files')) e.preventDefault(); }, true);
+    window.addEventListener('drop', (e) => {
+      if (!this.on) return;
+      const files = [...e.dataTransfer.files].filter((f) => /^image\//.test(f.type));
+      if (!files.length) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      this.addImages(files, e.clientX, e.clientY);
     }, true);
     window.addEventListener('resize', () => requestAnimationFrame(() => this.draw()));
     on('show', () => { if (this.on) { this.select(null); this.syncBar(); } });
@@ -7389,12 +7426,39 @@ const Editor = {
     return name;
   },
 
-  select(el) {
-    if (this.text && this.text.el !== el) this.finishText();
-    this.sel = el || null;
+  select(el) { this.setSels(el ? [el] : []); },
+
+  // 여러 개 고르기. 슬라이드는 혼자만 고른다. 안팎으로 겹친 것(상자와 그 안 문단)은 함께 고르지 않는다.
+  setSels(list, primary) {
+    let els = [...new Set(list.filter(Boolean))];
+    if (els.length > 1) els = els.filter((x) => x !== this.slide());
+    els = els.filter((x) => !els.some((y) => y !== x && y.contains(x)));
+    if (this.text && !els.includes(this.text.el)) this.finishText();
+    this.sels = els;
+    this.sel = els.includes(primary) ? primary : (els[els.length - 1] || null);
     this.hoverEl = null;
     this.render();
     this.draw();
+  },
+
+  // Shift·Ctrl+누르기: 고른 것에 넣거나 뺀다
+  toggleSel(el) {
+    if (!el) return;
+    const base = this.sels.filter((x) => x !== this.slide());
+    if (base.includes(el)) this.setSels(base.filter((x) => x !== el));
+    else this.setSels([...base.filter((x) => !x.contains(el) && !el.contains(x)), el], el);
+  },
+
+  // 슬라이드에서 가장 바깥의 고를 수 있는 것들(Ctrl+A, 끌어 고르기의 후보)
+  tops(root) {
+    const out = [];
+    const walk = (p) => {
+      for (const c of p.children) {
+        if (this.selectable(c)) { if (c.getClientRects().length) out.push(c); } else if (!c.matches('svg *')) walk(c);
+      }
+    };
+    walk(root || this.slide());
+    return out;
   },
 
   say(text) { if (this.status) this.status.textContent = text; },
@@ -7404,6 +7468,8 @@ const Editor = {
     this.count.textContent = `${Nav.state.slide + 1} / ${Stage.slides.length}`;
     this.undoBtn.disabled = !this.undo.length;
     this.redoBtn.disabled = !this.redo.length;
+    this.snapBtn.textContent = this.snapOn ? '맞춤선 켬' : '맞춤선 끔';
+    this.snapBtn.setAttribute('aria-pressed', String(this.snapOn));
   },
 
   go(dir) {
@@ -7422,8 +7488,11 @@ const Editor = {
     };
     place(this.box, this.sel);
     place(this.hover, this.hoverEl);
-    if (this.sel) this.label.textContent = this.kind(this.sel);
-    this.grip.hidden = !this.sel || this.sel === this.slide();
+    const others = this.sels.filter((x) => x !== this.sel);
+    while (this.also.length < others.length) { const b = h('div', { class: 'ch-ed-box is-also', hidden: true }); document.body.append(b); this.also.push(b); }
+    this.also.forEach((b, i) => place(b, others[i] || null));
+    if (this.sel) this.label.textContent = others.length ? `${this.sels.length}개 고름` : this.kind(this.sel);
+    this.grip.hidden = !this.sel || this.sel === this.slide() || others.length > 0;
   },
 
   // ---- 고치기와 되돌리기. 한 번에 고친 것(ops 배열)이 되돌리기 한 칸이다. ----
@@ -7439,7 +7508,12 @@ const Editor = {
 
   changed(text) {
     PptFill.dirty = true;   // 저장하지 않고 닫으려 하면 브라우저가 묻는다
-    if (this.sel && !this.sel.isConnected) this.sel = this.live(this.sel.dataset.eid);
+    const fresh = (x) => (x && !x.isConnected ? this.live(x.dataset.eid) : x);
+    this.sels = this.sels.map(fresh).filter((x) => x && x.isConnected);
+    this.sel = fresh(this.sel);
+    if (this.sel && !this.sel.isConnected) this.sel = null;
+    if (this.sel && !this.sels.includes(this.sel)) this.sels.push(this.sel);
+    if (!this.sel) this.sel = this.sels[this.sels.length - 1] || null;
     this.say(text);
     this.render();
     this.draw();
@@ -7501,10 +7575,11 @@ const Editor = {
     return Object.entries(props).map(([name, after]) => ({ kind: 'style', id: el.dataset.eid, name, before: m.style.getPropertyValue(name), after }));
   },
 
+  // 고른 것 모두에 같은 모양을 준다(하나면 그것만)
   style(props) {
     if (!this.sel) return;
     this.finishText();
-    this.commit(this.styleOps(this.sel, props));
+    this.commit(this.sels.flatMap((el) => this.styleOps(el, props)));
   },
 
   offset(el) {
@@ -7521,23 +7596,35 @@ const Editor = {
     return Stage.scale;
   },
 
+  // 고른 것 모두 지우기. 앞 형제는 함께 지우는 것을 건너뛰어 잡아야 되돌릴 때 순서가 맞는다.
   remove() {
-    const el = this.sel;
-    if (!el || el === this.slide()) return;
-    const id = el.dataset.eid;
-    const m = this.src(id);
-    const prev = m.previousElementSibling;
+    const els = this.sels.filter((x) => x !== this.slide());
+    if (!els.length) return;
+    const ms = new Set(els.map((x) => this.src(x.dataset.eid)));
+    const ops = els.map((el) => {
+      const m = this.src(el.dataset.eid);
+      let prev = m.previousElementSibling;
+      while (prev && ms.has(prev)) prev = prev.previousElementSibling;
+      return { kind: 'remove', id: el.dataset.eid, m, l: el, pid: m.parentElement.dataset.eid, prev: prev && prev.dataset.eid };
+    });
     this.select(null);
-    this.commit([{ kind: 'remove', id, m, l: el, pid: m.parentElement.dataset.eid, prev: prev && prev.dataset.eid }]);
+    this.commit(ops);
   },
 
   duplicate() {
-    const el = this.sel;
-    if (!el || el === this.slide()) return;
+    const els = this.sels.filter((x) => x !== this.slide());
+    if (!els.length) return;
     this.finishText();
-    const m = this.src(el.dataset.eid);
+    const ops = els.map((el) => this.cloneOp(this.src(el.dataset.eid), el, el.dataset.eid, true));
+    this.commit(ops);
+    this.setSels(ops.map((op) => op.l));
+  },
+
+  // 복제 한 개(add 고치기). m: 원본 요소, el: 화면 요소(없으면 원본으로 만든다). after: 이 번호 뒤에 넣는다.
+  // shift: 겹쳐 놓이는 것은 조금 비켜 놓아 보이게.
+  cloneOp(m, el, after, shift, pid) {
     const mc = m.cloneNode(true);
-    const lc = el.cloneNode(true);
+    const lc = el ? el.cloneNode(true) : document.importNode(m, true);
     const ids = new Map();
     for (const x of [mc, ...mc.querySelectorAll('[data-eid]')]) {
       ids.set(x.dataset.eid, String(++this.seq));
@@ -7548,13 +7635,200 @@ const Editor = {
       x.dataset.eid = ids.get(x.dataset.eid) || String(++this.seq);
       x.removeAttribute('id');
     }
-    // 겹쳐 놓이는 것(도형, 절대 위치)은 조금 비켜 놓아 복제된 것이 보이게
-    if (this.isSvgPart(el) || /absolute|fixed/.test(getComputedStyle(el).position)) {
+    const ref = el || this.live(m.dataset.eid);
+    if (shift && ref && (this.isSvgPart(ref) || /absolute|fixed/.test(getComputedStyle(ref).position))) {
       const [x, y] = this.offset(m);
       for (const c of [mc, lc]) c.style.translate = `${x + 20}px ${y + 20}px`;
     }
-    this.commit([{ kind: 'add', id: mc.dataset.eid, m: mc, l: lc, pid: m.parentElement.dataset.eid, prev: m.dataset.eid }]);
-    this.select(lc);
+    return { kind: 'add', id: mc.dataset.eid, m: mc, l: lc, pid: pid || m.parentElement.dataset.eid, prev: after };
+  },
+
+  typing(t) { return !!(t && t.closest && t.closest('input, textarea, select, [contenteditable="true"]')); },
+
+  // 시스템 클립보드에서 붙이기: 우리가 복사한 개체 > 그림 > 글(새 글상자)
+  async pasteFrom(cd) {
+    const text = cd.getData('text/plain');
+    if (this.clip.length && text === this.clipMark) { this.paste(); return; }
+    const files = [...cd.files].filter((f) => /^image\//.test(f.type));
+    if (files.length) { this.addImages(files); return; }
+    if (text.trim()) { this.addText(text.trim()); return; }
+    this.paste();
+  },
+
+  // 새 요소를 이 장에 놓는다. 장은 절대 위치 무대이므로 PPT처럼 아무 데나 둔다(x, y: 무대 좌표의 가운데).
+  insert(m, x, y) {
+    this.finishText();
+    const slide = this.slide();
+    const sm = this.src(slide.dataset.eid);
+    for (const e of [m, ...m.querySelectorAll('*')]) e.setAttribute('data-eid', String(++this.seq));
+    const l = document.importNode(m, true);
+    const last = [...sm.children].reverse().find((c) => c.dataset.eid);
+    this.commit([{ kind: 'add', id: m.dataset.eid, m, l, pid: sm.dataset.eid, prev: last && last.dataset.eid }]);
+    // 가운데를 (x, y)에 맞춘다(그 장 바깥으로 나가지 않게)
+    {
+      const r = l.getBoundingClientRect();
+      const sw = slide.offsetWidth || 1280;
+      const sh = slide.offsetHeight || 720;
+      const w = r.width / Stage.scale;
+      const hh = r.height / Stage.scale;
+      const left = Math.round(clamp((x ?? sw / 2) - w / 2, 0, Math.max(0, sw - w)));
+      const top = Math.round(clamp((y ?? sh / 2) - hh / 2, 0, Math.max(0, sh - hh)));
+      for (const e of [m, l]) { e.style.left = `${left}px`; e.style.top = `${top}px`; }
+      MathTex.refresh(l).then(() => this.draw());
+      this.select(l);
+    }
+    return l;
+  },
+
+  // 화면 좌표 → 무대 좌표
+  stageXY(cx, cy) {
+    if (cx == null) return [undefined, undefined];
+    const r = this.slide().getBoundingClientRect();
+    return [(cx - r.left) / Stage.scale, (cy - r.top) / Stage.scale];
+  },
+
+  addText(text) {
+    const m = Source.model().createElement('div');
+    const pp = this.slide().classList.contains('pp');
+    m.className = pp ? 'pp-t' : 'ch-ed-new';
+    m.setAttribute('style', `position:absolute;width:420px;font-size:${pp ? 24 : 22}px;line-height:1.4`);
+    for (const line of String(text || '새 글상자').split(/\r?\n/)) {
+      const p = Source.model().createElement('p');
+      p.setAttribute('style', 'margin:0');
+      p.textContent = line;
+      m.append(p);
+    }
+    this.insert(m);
+    this.say(text ? '글을 새 글상자로 붙였어요 · 두 번 눌러 고쳐요' : '글상자를 넣었어요 · 두 번 눌러 고쳐요');
+  },
+
+  async addImages(files, cx, cy) {
+    let [x, y] = this.stageXY(cx, cy);
+    for (const f of files) {
+      let url;
+      let size;
+      try {
+        url = await PptFill.shrink(new Uint8Array(await f.arrayBuffer()), f.type || 'image/png');
+        const bmp = await createImageBitmap(f);
+        size = [bmp.width, bmp.height];
+        bmp.close();
+      } catch (err) { this.say('그 그림 파일을 열지 못했어요'); continue; }
+      // 처음 크기: 장의 절반 너비·70% 높이를 넘지 않게
+      const k = Math.min(1, 640 / size[0], 500 / size[1]);
+      const m = Source.model().createElement('img');
+      const pp = this.slide().classList.contains('pp');
+      if (pp) m.className = 'pp-img';
+      m.setAttribute('src', url);
+      m.setAttribute('alt', (f.name || '그림').replace(/\.[^.]+$/, ''));
+      m.setAttribute('style', `position:absolute;width:${Math.round(size[0] * k)}px;height:auto;max-width:none;margin:0`);
+      this.insert(m, x, y);
+      if (x != null) { x += 24; y += 24; }
+    }
+    if (files.length) this.say('그림을 넣었어요 · 끌어서 옮기고 □로 크기를 바꿔요');
+  },
+
+  copy() {
+    const els = this.sels.filter((x) => x !== this.slide());
+    if (!els.length) return;
+    this.clip = els.map((x) => this.src(x.dataset.eid).cloneNode(true));
+    this.clipMark = `[수업 HTML 개체 ${els.length}개 · ${Date.now()}]`;
+    // copy 이벤트가 오지 않는 경우에도 예전 캡처 그림이 대신 붙지 않게
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(this.clipMark).catch(() => {});
+    this.say(`${els.length}개 복사했어요 · Ctrl+V로 붙여 넣어요`);
+  },
+
+  // 붙여 넣기: 같은 장이면 원본 바로 뒤에 조금 비켜서, 다른 장이면 그 장 맨 끝에 같은 자리로
+  paste() {
+    if (!this.clip.length) return;
+    this.finishText();
+    const slide = this.slide();
+    const sm = this.src(slide.dataset.eid);
+    const ops = this.clip.map((c) => {
+      const orig = this.src(c.dataset.eid);
+      const here = orig && sm.contains(orig) && orig.parentElement;
+      if (here) return this.cloneOp(c, null, orig.dataset.eid, true, orig.parentElement.dataset.eid);
+      const last = [...sm.children].reverse().find((x) => x.dataset.eid);
+      return this.cloneOp(c, null, last && last.dataset.eid, false, sm.dataset.eid);
+    });
+    this.commit(ops);
+    for (const op of ops) MathTex.refresh(op.l).then(() => this.draw());
+    this.setSels(ops.map((op) => op.l));
+    this.say(`${ops.length}개 붙여 넣었어요`);
+  },
+
+  // ---- 맞춤(PPT의 정렬). 여러 개면 고른 것끼리, 하나면 슬라이드에 맞춘다. 모두 translate로 옮긴다. ----
+  moveOps(el, dxScreen, dyScreen) {
+    const k = this.unit(el);
+    const [x, y] = this.offset(this.src(el.dataset.eid));
+    const nx = Math.round(x + dxScreen / k);
+    const ny = Math.round(y + dyScreen / k);
+    return this.styleOps(el, { translate: nx || ny ? `${nx}px ${ny}px` : '' });
+  },
+
+  bounds(els) {
+    const rs = els.map((x) => x.getBoundingClientRect());
+    const left = Math.min(...rs.map((r) => r.left));
+    const top = Math.min(...rs.map((r) => r.top));
+    const right = Math.max(...rs.map((r) => r.right));
+    const bottom = Math.max(...rs.map((r) => r.bottom));
+    return { left, top, right, bottom, width: right - left, height: bottom - top };
+  },
+
+  align(how) {
+    const els = this.sels.filter((x) => x !== this.slide());
+    if (!els.length) return;
+    this.finishText();
+    const ref = els.length > 1 ? this.bounds(els) : this.slide().getBoundingClientRect();
+    const ops = els.flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const dx = { left: ref.left - r.left, center: (ref.left + ref.right) / 2 - (r.left + r.right) / 2, right: ref.right - r.right }[how] || 0;
+      const dy = { top: ref.top - r.top, middle: (ref.top + ref.bottom) / 2 - (r.top + r.bottom) / 2, bottom: ref.bottom - r.bottom }[how] || 0;
+      return this.moveOps(el, dx, dy);
+    });
+    this.commit(ops);
+    this.say(els.length > 1 ? '고른 것끼리 맞췄어요' : '슬라이드에 맞췄어요');
+  },
+
+  // 간격 같게: 맨 앞·맨 뒤는 두고 사이 것들의 간격을 같게(셋 이상)
+  distribute(vertical) {
+    const els = this.sels.filter((x) => x !== this.slide());
+    if (els.length < 3) { this.say('간격 맞추기는 셋 이상 골라야 해요'); return; }
+    this.finishText();
+    const [a, b, size] = vertical ? ['top', 'bottom', 'height'] : ['left', 'right', 'width'];
+    const items = els.map((el) => ({ el, r: el.getBoundingClientRect() })).sort((p, q) => p.r[a] - q.r[a]);
+    const span = Math.max(...items.map((i) => i.r[b])) - items[0].r[a];
+    const gap = (span - items.reduce((s, i) => s + i.r[size], 0)) / (items.length - 1);
+    let at = items[0].r[a];
+    const ops = items.flatMap((i) => {
+      const d = at - i.r[a];
+      at += i.r[size] + gap;
+      return vertical ? this.moveOps(i.el, 0, d) : this.moveOps(i.el, d, 0);
+    });
+    this.commit(ops);
+    this.say(vertical ? '세로 간격을 같게 했어요' : '가로 간격을 같게 했어요');
+  },
+
+  // 크기 같게: 기준(마지막에 누른 것)의 너비·높이로. SVG 안 도형은 건너뛴다.
+  sameSize(w, hgt) {
+    const ref = this.sel;
+    const els = this.sels.filter((x) => x !== ref && x !== this.slide() && !this.isSvgPart(x));
+    if (!ref || !els.length) return;
+    this.finishText();
+    const r = ref.getBoundingClientRect();
+    const W = `${Math.round(r.width / Stage.scale)}px`;
+    const H = `${Math.round(r.height / Stage.scale)}px`;
+    const ops = els.flatMap((el) => {
+      const keep = el.matches('img, svg, video');
+      const p = { 'max-width': 'none' };
+      if (w) p.width = W;
+      if (hgt) p.height = H;
+      if (keep && w && !hgt) p.height = 'auto';
+      if (keep && hgt && !w) p.width = 'auto';
+      if (!keep) p['box-sizing'] = 'border-box';
+      return this.styleOps(el, p);
+    });
+    this.commit(ops);
+    this.say('기준(진한 테두리)과 크기를 같게 했어요');
   },
 
   // ---- 글 고치기 ----
@@ -7795,15 +8069,69 @@ const Editor = {
     e.preventDefault();
     e.stopImmediatePropagation();
     let el = this.pick(t);
+    const add = e.shiftKey || e.ctrlKey || e.metaKey;
     if (e.altKey) {
       // Alt+누르기: 같은 자리에 겹친 것(가려진 글, 감싼 상자)을 위에서부터 차례로 고른다
       const stack = [...new Set(document.elementsFromPoint(e.clientX, e.clientY).map((x) => this.pick(x)).filter(Boolean))];
       const i = stack.indexOf(this.sel);
       if (i >= 0) el = stack[(i + 1) % stack.length];
-    }
-    this.select(el);
-    if (el && el !== this.slide()) this.drag = { id: e.pointerId, el, x: e.clientX, y: e.clientY, from: this.offset(el), k: this.unit(el), moved: false };
+      this.select(el);
+    } else if (!el || el === this.slide()) {
+      // 빈 곳: 끌면 사각형 안에 든 것을 모두 고른다(PPT처럼). 그냥 누르면 슬라이드를 고른다.
+      if (!add) this.select(el);
+      this.marq = { id: e.pointerId, x: e.clientX, y: e.clientY, base: add ? this.sels.filter((x) => x !== this.slide()) : [], moved: false };
+      return;
+    } else if (add) {
+      this.toggleSel(el);
+      if (!this.sels.includes(el)) return;
+    } else if (this.sels.includes(el)) {
+      this.sel = el;   // 여럿 고른 채 하나를 누르면 함께 옮긴다. 끌지 않고 떼면 그것만 고른다.
+      this.draw();
+    } else this.select(el);
+    if (!el || el === this.slide()) return;
+    const items = this.sels.map((x) => ({ el: x, from: this.offset(x), k: this.unit(x) }));
+    this.drag = { id: e.pointerId, el, items, x: e.clientX, y: e.clientY, moved: false, only: !add && this.sels.length > 1 ? el : null };
   },
+
+  // 끌 때 붙을 선: 슬라이드 가장자리·가운데, 옆 요소들의 가장자리·가운데(화면 좌표)
+  snapLines(els) {
+    const xs = [];
+    const ys = [];
+    const addRect = (r) => { xs.push(r.left, (r.left + r.right) / 2, r.right); ys.push(r.top, (r.top + r.bottom) / 2, r.bottom); };
+    addRect(this.slide().getBoundingClientRect());
+    const near = new Set();
+    for (const el of els) for (const c of (el.parentElement ? el.parentElement.children : [])) near.add(c);
+    for (const c of this.tops()) near.add(c);
+    let n = 0;
+    for (const c of near) {
+      if (n > 400) break;
+      if (els.some((x) => x === c || x.contains(c) || c.contains(x)) || !c.getClientRects().length) continue;
+      addRect(c.getBoundingClientRect());
+      n++;
+    }
+    return { xs, ys };
+  },
+
+  // 마우스 움직임(dx, dy)을 가까운 선에 붙인다. 붙은 선을 보여 준다.
+  snap(d, dx, dy, free) {
+    const g = d.box;
+    const S = 6;
+    const best = (edges, lines) => {
+      let out = null;
+      for (const e of edges) for (const l of lines) { const v = l - e; if (Math.abs(v) <= S && (!out || Math.abs(v) < Math.abs(out.v))) out = { v, at: l }; }
+      return out;
+    };
+    const bx = free ? null : best([g.left + dx, (g.left + g.right) / 2 + dx, g.right + dx], d.lines.xs);
+    const by = free ? null : best([g.top + dy, (g.top + g.bottom) / 2 + dy, g.bottom + dy], d.lines.ys);
+    const sr = this.slide().getBoundingClientRect();
+    this.guideX.hidden = !bx;
+    this.guideY.hidden = !by;
+    if (bx) Object.assign(this.guideX.style, { left: `${bx.at}px`, top: `${sr.top}px`, height: `${sr.height}px` });
+    if (by) Object.assign(this.guideY.style, { top: `${by.at}px`, left: `${sr.left}px`, width: `${sr.width}px` });
+    return [dx + (bx ? bx.v : 0), dy + (by ? by.v : 0)];
+  },
+
+  hideGuides() { this.guideX.hidden = true; this.guideY.hidden = true; },
 
   move(e) {
     if (!this.on) return;
@@ -7811,9 +8139,23 @@ const Editor = {
     if (d && d.id === e.pointerId) {
       e.stopImmediatePropagation();
       if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
-      d.moved = true;
-      d.el.style.translate = `${Math.round(d.from[0] + (e.clientX - d.x) / d.k)}px ${Math.round(d.from[1] + (e.clientY - d.y) / d.k)}px`;
+      if (!d.moved) { d.moved = true; d.box = this.bounds(d.items.map((i) => i.el)); d.lines = this.snapLines(d.items.map((i) => i.el)); }
+      let dx = e.clientX - d.x;
+      let dy = e.clientY - d.y;
+      if (e.shiftKey) { if (Math.abs(dx) > Math.abs(dy)) dy = 0; else dx = 0; }   // Shift: 가로나 세로로만
+      [dx, dy] = this.snap(d, dx, dy, e.altKey || !this.snapOn);   // Alt: 붙지 않게
+      for (const i of d.items) i.el.style.translate = `${Math.round(i.from[0] + dx / i.k)}px ${Math.round(i.from[1] + dy / i.k)}px`;
       this.draw();
+      return;
+    }
+    const q = this.marq;
+    if (q && q.id === e.pointerId) {
+      e.stopImmediatePropagation();
+      if (!q.moved && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 4) return;
+      q.moved = true;
+      q.rect = { left: Math.min(q.x, e.clientX), top: Math.min(q.y, e.clientY), right: Math.max(q.x, e.clientX), bottom: Math.max(q.y, e.clientY) };
+      Object.assign(this.marqBox.style, { left: `${q.rect.left}px`, top: `${q.rect.top}px`, width: `${q.rect.right - q.rect.left}px`, height: `${q.rect.bottom - q.rect.top}px` });
+      this.marqBox.hidden = false;
       return;
     }
     if (this.size && this.size.id === e.pointerId) { e.stopImmediatePropagation(); this.sizeTo(e); return; }
@@ -7829,9 +8171,31 @@ const Editor = {
     const d = this.drag;
     if (d && d.id === e.pointerId) {
       this.drag = null;
+      this.hideGuides();
       if (d.moved) {
         this.dragged = true;
-        this.commit(this.styleOps(d.el, { translate: d.el.style.translate }));
+        this.commit(d.items.flatMap((i) => this.styleOps(i.el, { translate: i.el.style.translate })));
+      } else if (d.only) this.select(d.only);
+    }
+    const q = this.marq;
+    if (q && q.id === e.pointerId) {
+      this.marq = null;
+      this.marqBox.hidden = true;
+      if (q.moved) {
+        this.dragged = true;
+        // 사각형 안에 다 들어간 것 중 가장 바깥 것. 없으면 그 안쪽 것까지 찾아 내려간다.
+        const inside = (r) => r.left >= q.rect.left - 1 && r.top >= q.rect.top - 1 && r.right <= q.rect.right + 1 && r.bottom <= q.rect.bottom + 1;
+        const found = [];
+        const look = (list) => {
+          for (const c of list) {
+            const r = c.getBoundingClientRect();
+            if (inside(r)) found.push(c);
+            else if (!(r.right < q.rect.left || r.left > q.rect.right || r.bottom < q.rect.top || r.top > q.rect.bottom)) look(this.tops(c));
+          }
+        };
+        look(this.tops());
+        this.setSels([...q.base, ...found]);
+        this.say(found.length ? `${this.sels.length}개 골랐어요 · 오른쪽에서 맞춤` : '사각형 안에 다 들어간 것이 없어요');
       }
     }
     const z = this.size;
@@ -7909,6 +8273,13 @@ const Editor = {
     if (mod && k === 'z') { e.preventDefault(); this.history(e.shiftKey); } else if (mod && k === 'y') { e.preventDefault(); this.history(true); } else if (mod && k === 'd') {
       e.preventDefault();
       this.duplicate();
+    } else if (mod && k === 'a') { e.preventDefault(); this.setSels(this.tops()); } else if (mod && k === 'c') { this.copy(); } else if (mod && k === 'x') {
+      this.copy();
+      this.remove();
+    } else if (mod && k === 'v') {
+      // 브라우저의 paste 이벤트(캡처 그림·글)를 기다리고, 오지 않으면 복사해 둔 개체를 붙인다
+      clearTimeout(this.pasteWait);
+      this.pasteWait = setTimeout(() => this.paste(), 120);
     } else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); this.remove(); } else if (e.key === 'Enter') {
       if (this.sel && !(t.closest && t.closest('button'))) { e.preventDefault(); this.startText(this.sel); }
     } else if (e.key === 'Escape') this.select(null);
@@ -7916,10 +8287,13 @@ const Editor = {
       e.preventDefault();
       if (!this.sel || this.sel === this.slide()) { this.go(/Right|Down/.test(e.key) ? 1 : -1); return; }
       const n = e.shiftKey ? 10 : 1;
-      const [x, y] = this.offset(this.sel);
       const dx = { ArrowLeft: -n, ArrowRight: n }[e.key] || 0;
       const dy = { ArrowUp: -n, ArrowDown: n }[e.key] || 0;
-      this.style({ translate: `${x + dx}px ${y + dy}px` });
+      this.finishText();
+      this.commit(this.sels.flatMap((el) => {
+        const [x, y] = this.offset(this.src(el.dataset.eid));
+        return this.styleOps(el, { translate: `${x + dx}px ${y + dy}px` });
+      }));
     }
   },
 
@@ -7929,8 +8303,9 @@ const Editor = {
     const focused = this.panel.contains(document.activeElement) ? document.activeElement.name : '';
     const el = this.sel;
     const help = h('dl', { class: 'ch-ed-keys' }, ...[
-      ['누르기', '고르기 · 끌면 옮기기'], ['Alt+누르기', '겹친 것·감싼 상자 차례로 고르기'], ['□ 끌기', '크기 바꾸기'], ['두 번 누르기 · Enter', '글 바로 고치기(Esc로 끝)'], ['수식 두 번 누르기', '수식 고치기'], ['글 속에 $x^2$', '새 수식 넣기'],
-      ['방향키', '1px 옮기기(Shift: 10px)'], ['Delete', '지우기'], ['Ctrl+D', '복제'], ['Ctrl+Z · Ctrl+Y', '되돌리기 · 다시'],
+      ['누르기', '고르기 · 끌면 옮기기(선에 붙음, Alt: 안 붙음)'], ['Shift·Ctrl+누르기', '여러 개 고르기·빼기'], ['빈 곳에서 끌기', '사각형 안의 것 모두 고르기'], ['Ctrl+A', '이 장 모두 고르기'],
+      ['Alt+누르기', '겹친 것·감싼 상자 차례로 고르기'], ['□ 끌기', '크기 바꾸기'], ['두 번 누르기 · Enter', '글 바로 고치기(Esc로 끝)'], ['수식 두 번 누르기', '수식 고치기'], ['글 속에 $x^2$', '새 수식 넣기'],
+      ['방향키', '1px 옮기기(Shift: 10px)'], ['Delete', '지우기'], ['Ctrl+D', '복제'], ['Ctrl+C · Ctrl+V', '복사 · 붙여 넣기(다른 장에도)'], ['Ctrl+Z · Ctrl+Y', '되돌리기 · 다시'],
       ['Ctrl+S', 'HTML 저장'], ['PageUp · PageDown', '장 넘기기'],
     ].flatMap(([a, b]) => [h('dt', { text: a }), h('dd', { text: b })]));
     if (!el) {
@@ -7938,6 +8313,7 @@ const Editor = {
         h('p', { class: 'ch-ed-note', text: '글·상자·그림·SVG 도형을 누르면 골라져요. 슬라이더와 단추는 편집 중에도 움직여요. 상태를 바꿔 숨은 글도 고칠 수 있어요.' }), help);
       return;
     }
+    if (this.sels.length > 1) { this.panel.replaceChildren(...this.multiPanel(), help); return; }
     const id = el.dataset.eid;
     const m = this.src(id);
     const cs = getComputedStyle(el);
@@ -7977,7 +8353,7 @@ const Editor = {
         const align = h('select', { name: 'align', onchange: (e) => this.style({ 'text-align': e.target.value }) },
           ...[['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']].map(([v, t]) => h('option', { value: v, text: t })));
         align.value = ['center', 'right'].includes(cs.textAlign) ? cs.textAlign : 'left';
-        parts.push(field('정렬', align));
+        parts.push(h('div', { class: 'ch-ed-row' }, field('글 정렬', align), field('줄 간격', this.lineField(el))));
       }
     }
     if (svg && !el.matches('text, g')) {
@@ -7987,6 +8363,7 @@ const Editor = {
         isSlide ? null : field('테두리', color('border', cs.borderTopColor, 'border-color'))));
     }
     if (!isSlide) {
+      parts.push(this.alignTools(false));
       const [x, y] = this.offset(m);
       const r = el.getBoundingClientRect();
       const move = (dx, dy) => this.style({ translate: `${dx}px ${dy}px` });
@@ -8013,8 +8390,87 @@ const Editor = {
     parts.push(h('details', { class: 'ch-ed-raw' }, h('summary', { text: 'HTML 직접 고치기' }), raw,
       btn('적용', () => this.setHtml(raw.value))));
     parts.push(help);
-    this.panel.replaceChildren(...parts);
+    this.panel.replaceChildren(...parts.filter(Boolean));
     if (focused) { const f = this.panel.querySelector(`[name="${focused}"]`); if (f) f.focus(); }
+  },
+
+  // 줄 간격(글자 크기의 몇 배). 'normal'이면 1.2로 본다.
+  lineField(el) {
+    const cs = getComputedStyle(el);
+    const v = cs.lineHeight === 'normal' ? 1.2 : parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
+    return h('input', {
+      type: 'number', name: 'line', min: '0.8', max: '4', step: '0.1', value: String(Math.round(v * 10) / 10), title: '글자 크기의 몇 배',
+      onchange: (e) => { const n = Number(e.target.value); if (n > 0) this.style({ 'line-height': String(clamp(n, 0.5, 5)) }); },
+    });
+  },
+
+  // 맞춤 단추들(PPT의 정렬). multi면 간격 같게·크기 같게도.
+  alignTools(multi) {
+    // 아이콘: [x, y, 너비, 높이] 사각형들
+    const icon = (rects) => {
+      const NS = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(NS, 'svg');
+      for (const [k, v] of Object.entries({ viewBox: '0 0 20 20', width: '20', height: '20', 'aria-hidden': 'true', fill: 'currentColor' })) svg.setAttribute(k, v);
+      for (const [x, y, w, hh] of rects) {
+        const r = document.createElementNS(NS, 'rect');
+        for (const [k, v] of Object.entries({ x, y, width: w, height: hh, rx: w > 2 && hh > 2 ? 1 : 0 })) r.setAttribute(k, String(v));
+        svg.append(r);
+      }
+      return svg;
+    };
+    const I = {
+      left: [[2, 2, 1.6, 16], [5, 5, 11, 3.5], [5, 11.5, 7, 3.5]],
+      center: [[9.2, 2, 1.6, 16], [3.5, 5, 13, 3.5], [6, 11.5, 8, 3.5]],
+      right: [[16.4, 2, 1.6, 16], [4, 5, 11, 3.5], [8, 11.5, 7, 3.5]],
+      top: [[2, 2, 16, 1.6], [5, 5, 3.5, 11], [11.5, 5, 3.5, 7]],
+      middle: [[2, 9.2, 16, 1.6], [5, 3.5, 3.5, 13], [11.5, 6, 3.5, 8]],
+      bottom: [[2, 16.4, 16, 1.6], [5, 4, 3.5, 11], [11.5, 8, 3.5, 7]],
+      dh: [[1, 3, 1.4, 14], [17.6, 3, 1.4, 14], [4, 6, 3, 8], [8.5, 6, 3, 8], [13, 6, 3, 8]],
+      dv: [[3, 1, 14, 1.4], [3, 17.6, 14, 1.4], [6, 4, 8, 3], [6, 8.5, 8, 3], [6, 13, 8, 3]],
+    };
+    const b = (name, title, fn) => {
+      return h('button', { type: 'button', name: `al-${name}`, title, 'aria-label': title, onclick: fn }, icon(I[name]));
+    };
+    const row1 = [['left', '왼쪽 맞춤'], ['center', '가운데 맞춤'], ['right', '오른쪽 맞춤'], ['top', '위쪽 맞춤'], ['middle', '중간 맞춤'], ['bottom', '아래쪽 맞춤']]
+      .map(([n, t]) => b(n, t, () => this.align(n)));
+    const kids = [h('span', { text: multi ? '맞춤 (고른 것끼리)' : '맞춤 (슬라이드에)' }), h('div', { class: 'ch-ed-align' }, ...row1)];
+    if (multi) {
+      kids.push(h('div', { class: 'ch-ed-align' },
+        b('dh', '가로 간격 같게 (셋 이상)', () => this.distribute(false)),
+        b('dv', '세로 간격 같게 (셋 이상)', () => this.distribute(true)),
+        h('button', { type: 'button', name: 'same-w', class: 'is-text', text: '너비 같게', title: '진한 테두리(마지막에 누른 것)와 같게', onclick: () => this.sameSize(true, false) }),
+        h('button', { type: 'button', name: 'same-h', class: 'is-text', text: '높이 같게', title: '진한 테두리(마지막에 누른 것)와 같게', onclick: () => this.sameSize(false, true) })));
+    }
+    return h('div', { class: 'ch-ed-gaps ch-ed-aligns' }, ...kids);
+  },
+
+  // 여러 개를 골랐을 때의 오른쪽 창: 맞춤, 함께 바꾸는 글 모양, 복제·지우기
+  multiPanel() {
+    const el = this.sel;
+    const cs = getComputedStyle(el);
+    const field = (label, input) => h('label', { class: 'ch-ed-field' }, h('span', { text: label }), input);
+    const btn = (text, fn, attrs) => h('button', Object.assign({ type: 'button', text, onclick: fn }, attrs));
+    const htmlEls = this.sels.filter((x) => !this.isSvgPart(x) && !x.matches('img, svg, video'));
+    const parts = [h('h2', { text: `${this.sels.length}개 고름` }),
+      h('p', { class: 'ch-ed-note', text: '진한 테두리가 기준이에요. 끌면 함께 옮겨지고, 아래 값은 모두에 들어가요. Shift·Ctrl+누르기로 넣고 빼요.' }),
+      this.alignTools(true)];
+    if (htmlEls.length) {
+      const size = h('input', { type: 'number', name: 'size', min: '6', max: '300', value: String(Math.round(parseFloat(cs.fontSize))), onchange: (e) => { const v = Number(e.target.value); if (v > 0) this.style({ 'font-size': `${clamp(v, 6, 300)}px` }); } });
+      const color = h('input', { type: 'color', name: 'color', value: this.hex(cs.color), onchange: (e) => this.style({ color: e.target.value }) });
+      const align = h('select', { name: 'align', onchange: (e) => this.style({ 'text-align': e.target.value }) },
+        ...[['left', '왼쪽'], ['center', '가운데'], ['right', '오른쪽']].map(([v, t]) => h('option', { value: v, text: t })));
+      align.value = ['center', 'right'].includes(cs.textAlign) ? cs.textAlign : 'left';
+      const bold = Number(cs.fontWeight) >= 600;
+      parts.push(h('div', { class: 'ch-ed-row' }, field('글자 크기', size), field('글자 색', color),
+        field('굵기', btn(bold ? '굵게 ✓' : '굵게', () => this.style({ 'font-weight': bold ? '400' : '800' }), { name: 'bold' }))));
+      parts.push(h('div', { class: 'ch-ed-row' }, field('글 정렬', align), field('줄 간격', this.lineField(el))));
+    }
+    parts.push(h('div', { class: 'ch-ed-actions' },
+      btn('복제', () => this.duplicate(), { title: 'Ctrl+D' }),
+      btn('복사', () => this.copy(), { title: 'Ctrl+C' }),
+      btn('지우기', () => this.remove(), { title: 'Delete' }),
+      btn('고르기 풀기', () => this.select(null), { title: 'Esc' })));
+    return parts;
   },
 
   // 오른쪽 창의 수식 칸: 수식마다 글(LaTeX) 칸과 미리보기. Enter를 누르거나 칸을 벗어나면 반영한다.

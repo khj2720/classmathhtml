@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="ko" data-deck="test-edit-multi">
+<head>
+<meta charset="utf-8">
+<title>edit multi</title>
+<link rel="stylesheet" href="../../engine/exploragram.css">
+<script defer src="../../engine/exploragram.js"></script>
+<script src="harness.js"></script>
+<script src="pointer.js"></script>
+</head>
+<body>
+<section class="slide pp" id="s1">
+  <div class="pp-t" id="a" style="left:100px;top:100px;width:200px;height:60px;font-size:24px"><p>가</p></div>
+  <div class="pp-t" id="b" style="left:400px;top:150px;width:150px;height:60px;font-size:24px"><p>나</p></div>
+  <div class="pp-t" id="c" style="left:900px;top:300px;width:100px;height:60px;font-size:24px"><p>다</p></div>
+  <div class="pp-shape" id="far" style="left:1000px;top:600px;width:100px;height:60px;background:#eee"></div>
+</section>
+<section class="slide pp" id="s2">
+  <div class="pp-t" id="z" style="left:100px;top:100px;width:200px;height:60px"><p>둘째</p></div>
+</section>
+<pre id="results" data-summary="pending"></pre>
+<script>
+const I = () => Exploragram._internal;
+const E = () => I().Editor;
+const $ = (id) => document.getElementById(id);
+const src = (id) => I().Source.model().getElementById(id);
+const key = (k, opts) => document.body.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, code: /^[a-z]$/.test(k) ? `Key${k.toUpperCase()}` : '', bubbles: true, cancelable: true }, opts)));
+const tap = (el, opts) => { const r = rel(el); ptr('pointerdown', el, r[0], r[1], opts); ptr('pointerup', el, r[0], r[1], opts); };
+// 요소 가운데의 무대 좌표
+const rel = (el) => {
+  const r = el.getBoundingClientRect();
+  const d = I().Stage.deck.getBoundingClientRect();
+  const s = d.width / 1280;
+  return [(r.left + r.width / 2 - d.left) / s, (r.top + r.height / 2 - d.top) / s];
+};
+const box = (el) => {
+  const r = el.getBoundingClientRect();
+  const s = I().Stage.scale;
+  const d = $('s1').getBoundingClientRect();
+  return { l: Math.round((r.left - d.left) / s), t: Math.round((r.top - d.top) / s), r: Math.round((r.right - d.left) / s), w: Math.round(r.width / s) };
+};
+const btn = (name) => E().panel.querySelector(`[name="${name}"]`);
+
+test('편집에 들어가 Shift·Ctrl+누르기로 여러 개를 고르고 뺀다', () => {
+  document.querySelector('.ch-tb-btn[data-name="edit"]').click();
+  tap($('a'));
+  tap($('b'), { shiftKey: true });
+  eq(E().sels, [$('a'), $('b')]);
+  eq(E().sel, $('b'));
+  assert(E().label.textContent.includes('2개'), E().label.textContent);
+  tap($('c'), { ctrlKey: true });
+  eq(E().sels.length, 3);
+  tap($('c'), { ctrlKey: true });
+  eq(E().sels, [$('a'), $('b')]);
+  assert(btn('al-left') && btn('al-dh'), 'multi panel has align tools');
+});
+test('빈 곳에서 끌면 사각형 안에 다 들어간 것만 고른다', () => {
+  E().select(null);
+  ptr('pointerdown', $('s1'), 50, 50);
+  for (const [x, y] of [[200, 200], [600, 250], [650, 260]]) ptr('pointermove', $('s1'), x, y);
+  assert(!E().marqBox.hidden, 'marquee shown');
+  ptr('pointerup', $('s1'), 650, 260);
+  assert(E().marqBox.hidden, 'marquee hidden');
+  eq(E().sels, [$('a'), $('b')]);
+});
+test('빈 곳을 그냥 누르면 슬라이드를 고른다', () => {
+  ptr('pointerdown', $('s1'), 700, 650); ptr('pointerup', $('s1'), 700, 650);
+  eq(E().sels, [$('s1')]);
+});
+test('왼쪽 맞춤은 한 번에 되돌린다', () => {
+  E().setSels([$('a'), $('b')]);
+  btn('al-left').click();
+  eq(box($('b')).l, 100);
+  eq(box($('a')).l, 100);
+  const n = E().undo.length;
+  key('z', { ctrlKey: true });
+  eq(E().undo.length, n - 1);
+  eq(box($('b')).l, 400);
+});
+test('하나만 고르면 슬라이드 가운데에 맞춘다', () => {
+  E().select($('a'));
+  btn('al-center').click();
+  eq(box($('a')).l, 540);
+  key('z', { ctrlKey: true });
+});
+test('가로 간격 같게', () => {
+  E().setSels([$('a'), $('b'), $('c')]);
+  btn('al-dh').click();
+  // a: 100~300, c: 900~1000, 남은 폭 (900-100) - 200 - 150 - 100... 사이 간격 = (900 - 450) / 2
+  const A = box($('a')); const B = box($('b')); const C = box($('c'));
+  eq(B.l - A.r, C.l - B.r);
+  key('z', { ctrlKey: true });
+});
+test('너비 같게는 기준(마지막에 누른 것)에 맞춘다', () => {
+  E().setSels([$('a'), $('c')], $('a'));
+  btn('same-w').click();
+  eq(box($('c')).w, 200);
+  key('z', { ctrlKey: true });
+  eq(box($('c')).w, 100);
+});
+test('여럿 고른 채 끌면 함께 옮겨진다. 끌지 않고 누르면 그것만 고른다', () => {
+  E().snapOn = false;
+  E().setSels([$('a'), $('b')]);
+  drag($('a'), rel($('a')), [rel($('a'))[0] + 30, rel($('a'))[1] + 10]);
+  eq(src('a').style.translate, '30px 10px');
+  eq(src('b').style.translate, '30px 10px');
+  key('z', { ctrlKey: true });
+  eq(src('b').style.translate, '');
+  tap($('a'));
+  eq(E().sels, [$('a')]);
+  E().snapOn = true;
+});
+test('끌 때 다른 개체의 왼쪽 선에 붙고 맞춤선이 보인다', () => {
+  E().select($('b'));
+  const [x, y] = rel($('b'));
+  ptr('pointerdown', $('b'), x, y);
+  ptr('pointermove', $('b'), x - 150, y + 50);
+  ptr('pointermove', $('b'), x - 297, y + 50);   // 왼쪽 끝 103 → a의 100에 붙는다
+  assert(!E().guideX.hidden, 'guide shown');
+  ptr('pointerup', $('b'), x - 297, y + 50);
+  assert(E().guideX.hidden, 'guide hidden');
+  eq(box($('b')).l, 100);
+  key('z', { ctrlKey: true });
+});
+test('방향키는 고른 것 모두를 옮긴다', () => {
+  E().setSels([$('a'), $('b')]);
+  key('ArrowRight', { shiftKey: true });
+  eq(src('a').style.translate, '10px');
+  eq(src('b').style.translate, '10px');
+  key('z', { ctrlKey: true });
+});
+test('Ctrl+A는 이 장의 개체를 모두 고른다', () => {
+  key('a', { ctrlKey: true });
+  eq(E().sels.length, 4);
+});
+test('여러 개 지우고 되돌리면 같은 순서로 돌아온다', () => {
+  E().setSels([$('a'), $('b')]);
+  key('Delete');
+  assert(!$('a') && !$('b'), 'removed');
+  key('z', { ctrlKey: true });
+  eq([...$('s1').children].filter((x) => x.id).map((x) => x.id), ['a', 'b', 'c', 'far']);
+  eq([...src('s1').children].map((x) => x.id), ['a', 'b', 'c', 'far']);
+});
+test('Ctrl+C, Ctrl+V: 같은 장에는 비켜서, 다른 장에는 같은 자리로 붙는다', async () => {
+  E().setSels([$('a'), $('b')]);
+  key('c', { ctrlKey: true });
+  key('v', { ctrlKey: true });
+  await wait(200);
+  eq(E().sels.length, 2);
+  assert(!E().sels.includes($('a')) && E().sels[0].textContent === '가', 'copy selected');
+  eq(E().sels[0].style.translate, '20px 20px');
+  key('z', { ctrlKey: true });
+  Exploragram.go(1);
+  key('v', { ctrlKey: true });
+  await wait(200);
+  const pasted = [...$('s2').children].filter((x) => x.textContent === '가');
+  eq(pasted.length, 1);
+  assert(src('s2').querySelector(`[data-eid="${pasted[0].dataset.eid}"]`), 'in model');
+  key('z', { ctrlKey: true });
+  Exploragram.go(0);
+});
+test('Ctrl+X는 잘라 내고 Ctrl+V로 다시 붙는다', async () => {
+  E().select($('c'));
+  key('x', { ctrlKey: true });
+  assert(!$('c'), 'cut');
+  key('v', { ctrlKey: true });
+  await wait(200);
+  eq(E().sel.textContent, '다');
+  key('z', { ctrlKey: true });
+  key('z', { ctrlKey: true });
+  assert($('c'), 'back');
+});
+test('붙여 넣는 글은 새 글상자가 되고, 그림 파일은 그림으로 들어간다', async () => {
+  const dt = new DataTransfer();
+  dt.setData('text/plain', '붙인 글');
+  document.body.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
+  await wait(100);
+  eq(E().sel.textContent, '붙인 글');
+  assert(E().sel.classList.contains('pp-t'), 'pp textbox');
+  assert(src('s1').querySelector(`[data-eid="${E().sel.dataset.eid}"]`), 'in model');
+  const cv = document.createElement('canvas'); cv.width = 400; cv.height = 200;
+  cv.getContext('2d').fillRect(0, 0, 400, 200);
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png'));
+  await E().addImages([new File([blob], '그래프.png', { type: 'image/png' })]);
+  await wait(100);
+  const img = E().sel;
+  eq(img.tagName, 'IMG');
+  eq(box(img).w, 400);
+  eq(box(img).l, 440);   // 가운데
+  const html = I().PptFill.serialize(I().PptFill.buildDoc());
+  assert(/<img class="pp-img" src="data:image\/png;base64,[^"]+" alt="그래프"/.test(html), 'saved image');
+  assert(html.includes('붙인 글'), 'saved text');
+});
+</script>
+</body>
+</html>
