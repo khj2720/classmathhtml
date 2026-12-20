@@ -90,11 +90,14 @@ class App(tk.Tk):
         ttk.Label(opt, text='추가 요청').grid(row=2, column=0, sticky='nw', **pad)
         self.request = tk.Text(opt, height=3, width=70, wrap='word')
         self.request.grid(row=2, column=1, columnspan=3, sticky='we', **pad)
-        ttk.Label(opt, text='저장 폴더').grid(row=3, column=0, sticky='w', **pad)
+        ttk.Label(opt, text='결과 폴더', font=('맑은 고딕', 10, 'bold')).grid(row=3, column=0, sticky='w', **pad)
         self.out_dir = tk.StringVar(value=self.cfg.get('out_dir', ''))
         ttk.Entry(opt, textvariable=self.out_dir).grid(row=3, column=1, columnspan=2, sticky='we', **pad)
-        ttk.Button(opt, text='찾아보기…', command=self._pick_dir).grid(row=3, column=3, sticky='w')
-        ttk.Label(opt, text='비워 두면 원본과 같은 폴더에 「원본이름-칠판용.html」로 저장합니다.', foreground='#666').grid(row=4, column=1, columnspan=3, sticky='w', padx=8)
+        dirs = ttk.Frame(opt)
+        dirs.grid(row=3, column=3, sticky='w')
+        ttk.Button(dirs, text='폴더 고르기…', command=self._pick_dir).pack(side='left')
+        ttk.Button(dirs, text='원본 옆', command=lambda: self.out_dir.set('')).pack(side='left', padx=4)
+        ttk.Label(opt, text='결과는 이 폴더에 「원본이름-칠판용.html」로 저장됩니다(비우면 원본 옆). 고른 폴더는 다음에도 기억합니다.', foreground='#666').grid(row=4, column=1, columnspan=3, sticky='w', padx=8)
         opt.columnconfigure(2, weight=1)
 
         act = ttk.Frame(root)
@@ -105,7 +108,7 @@ class App(tk.Tk):
         self.stop_btn.pack(side='left', padx=6)
         self.open_btn = ttk.Button(act, text='결과 열기', command=self._open_result, state='disabled')
         self.open_btn.pack(side='left')
-        self.folder_btn = ttk.Button(act, text='결과 폴더', command=self._open_folder, state='disabled')
+        self.folder_btn = ttk.Button(act, text='결과 폴더 열기', command=self._open_folder)
         self.folder_btn.pack(side='left', padx=6)
         self.status = ttk.Label(act, text='')
         self.status.pack(side='right')
@@ -174,9 +177,10 @@ class App(tk.Tk):
             self.listbox.delete(i)
 
     def _pick_dir(self):
-        d = filedialog.askdirectory(title='저장 폴더 고르기')
+        d = filedialog.askdirectory(title='결과 폴더 고르기', initialdir=self.out_dir.get() or None)
         if d:
-            self.out_dir.set(d)
+            self.out_dir.set(str(Path(d)))
+            self._save_cfg()
 
     # ---------- 실행 ----------
     def _client(self):
@@ -247,8 +251,11 @@ class App(tk.Tk):
             webbrowser.open(Path(self.last_out).as_uri())
 
     def _open_folder(self):
-        if self.last_out:
-            os.startfile(Path(self.last_out).parent)
+        d = Path(self.last_out).parent if self.last_out else (Path(self.out_dir.get()) if self.out_dir.get().strip() else None)
+        if d and d.is_dir():
+            os.startfile(d)
+        else:
+            messagebox.showinfo(APP_TITLE, '결과 폴더를 고르거나 변환을 먼저 해 주세요.')
 
     # ---------- 기록 ----------
     def _log_threadsafe(self, msg):
