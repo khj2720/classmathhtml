@@ -1,0 +1,12 @@
+/* .ch-ink에는 z-index를 주지 않는다: 쌓임 맥락이 생기면 형광펜(multiply)이 슬라이드와 섞이지 못하고 글자를 흐린다 */
+.ch-ink { position: absolute; inset: 0; pointer-events: none; }
+.ch-ink canvas { position: absolute; left: 0; top: 0; width: 1280px; height: 720px; }
+.ch-ink-pen, .ch-ink-laser { z-index: 30; }
+.ch-ink-hl { z-index: 29; opacity: .45; mix-blend-mode: multiply; }
+.ch-dark-page .ch-ink-hl { opacity: .55; mix-blend-mode: screen; }
+body:not([data-tool="hand"]) .ch-deck { cursor: crosshair; user-select: none; -webkit-user-select: none; }
+body[data-tool="eraser"] .ch-deck { cursor: cell; }
+/* 판서 도구일 때 슬라이더 위를 지나가는 획이 값을 바꾸지 않게: 손잡이를 잡는 것은 24-ink가 맡는다 */
+body:not([data-tool="hand"]) .ch-deck input[type="range"] { pointer-events: none; }
+/* 그리는 중인 펜 획(24-ink의 저지연 캔버스): 무대 바깥, 툴바·HUD 아래 */
+.ch-ink-live { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; z-index: 45; pointer-events: none; }

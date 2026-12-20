@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko" data-deck="test-live">
+<head>
+<meta charset="utf-8">
+<title>실시간 시험 덱</title>
+<link rel="stylesheet" href="../../engine/exploragram.css">
+<script defer src="../../engine/exploragram.js"></script>
+</head>
+<body>
+<!-- ink.test.html이 iframe으로 띄우는 덱 -->
+<section class="slide" id="cover"><h1>실시간 시험</h1></section>
+<section class="slide" id="steps">
+  <h2>단계 둘</h2>
+  <p class="step" id="s2a">첫 단계</p>
+  <p class="step" id="s2b">둘째 단계(답)</p>
+</section>
+<section class="slide" id="reveal">
+  <h2>단계 막대</h2>
+  <div class="reveal" id="r3" data-stops="시작|가|나">
+    <p data-at="1" id="r3a">가부터</p>
+    <p data-at="2" id="r3b">나부터</p>
+  </div>
+</section>
+<section class="slide" id="exploragram">
+  <h2>익스플로라그램</h2>
+  <input type="range" id="t" min="0" max="10" value="5" aria-label="시간">
+  <output id="t-out">5</output>
+</section>
+<section class="slide" id="quiz">
+  <h2>퀴즈</h2>
+  <div class="quiz">
+    <p>물이 끓는 온도는?</p>
+    <button class="opt" data-ok data-why="맞아요">100 ℃</button>
+    <button class="opt" data-why="아니에요">50 ℃</button>
+    <button class="opt" data-why="아니에요">0 ℃</button>
+  </div>
+</section>
+<section class="slide" id="short">
+  <h2>단답</h2>
+  <div class="short"><p>오늘 배운 것 한 가지</p></div>
+</section>
+<section class="slide" id="vote">
+  <h2>투표</h2>
+  <div class="poll" id="poll" data-options="찬성|반대|잘 모르겠다"><p>교복을 없애는 데 찬성하나요?</p></div>
+</section>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const t = document.getElementById('t');
+  t.addEventListener('input', () => { document.getElementById('t-out').textContent = t.value; });
+});
+</script>
+</body>
+</html>

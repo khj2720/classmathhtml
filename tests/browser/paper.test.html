@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="ko" data-deck="test-paper">
+<head>
+<meta charset="utf-8">
+<title>paper</title>
+<link rel="stylesheet" href="../../engine/exploragram.css">
+<script defer src="../../engine/exploragram.js"></script>
+<script src="harness.js"></script>
+<script src="pointer.js"></script>
+</head>
+<body>
+<section class="slide" id="p1"><h2>보통 장</h2><button id="tap" type="button">눌러 보기</button></section>
+<section class="slide" id="p2" data-size="w3"><h2>연대표</h2></section>
+<section class="slide" id="p3" data-size="h2" data-grow="off"><h2>풀이</h2></section>
+<pre id="results" data-summary="pending"></pre>
+<script>
+const I = () => Exploragram._internal;
+const touch = (type, id, x, y) => ptr(type, null, x, y, { pointerId: id, pointerType: 'touch', isPrimary: id === 11 });
+const strokeAt = (pts, opts) => {
+  ptr('pointerdown', null, pts[0][0], pts[0][1], opts);
+  for (const p of pts.slice(1)) ptr('pointermove', null, p[0], p[1], opts);
+  const l = pts[pts.length - 1];
+  ptr('pointerup', null, l[0], l[1], opts);
+};
+const inkAt = (x, y) => {   // 무대 좌표 (x, y)의 펜층 픽셀
+  const { Ink } = I();
+  const k = Ink.cv.pen.width / 1280;
+  return Ink.ctx.pen.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data[3];
+};
+
+test('보통 장은 그대로: 종이 표시도 단추줄도 없다', () => {
+  const { Paper } = I();
+  Exploragram.go(0);
+  eq(Paper.movable(), false);
+  assert(!document.getElementById('p1').classList.contains('ch-paper'), 'no paper class');
+  assert(document.querySelector('.ch-paper-bar').hidden, 'bar hidden');
+});
+test('data-size="w3": 종이 3840×720, 단추줄과 미니맵이 보인다', () => {
+  const { Paper } = I();
+  Exploragram.go(1);
+  eq([Paper.w, Paper.h], [3840, 720]);
+  eq(document.getElementById('p2').style.width, '3840px');
+  assert(!document.querySelector('.ch-paper-bar').hidden, 'bar shown');
+  assert(Paper.btns.left.disabled && !Paper.btns.right.disabled, 'left off, right on');
+});
+test('확대·이동 단추줄은 화면 위에 있고, 접으면 단추 하나만 남으며 접은 상태가 저장된다', async () => {
+  const { Paper, Toolbar, Store } = I();
+  const bar = document.querySelector('.ch-paper-bar');
+  assert(bar.getBoundingClientRect().top < 20, 'at top');
+  Paper.btns.fold.click();
+  assert(bar.classList.contains('is-folded'), 'folded');
+  eq(Paper.btns.left.getClientRects().length, 0, 'arrows hidden');
+  eq(Paper.map.getClientRects().length, 0, 'minimap hidden');
+  assert(Paper.btns.fold.getClientRects().length > 0, 'fold button stays');
+  eq(Toolbar.prefs.paperFolded, true);
+  await wait(50);
+  eq((await Store.get('toolbar')).paperFolded, true);
+  Paper.btns.fold.click();
+  assert(!bar.classList.contains('is-folded'), 'unfolded');
+  eq(Toolbar.prefs.paperFolded, false);
+});
+test('오른쪽으로 옮긴 뒤 쓴 획은 종이 좌표로 저장되고 그 자리에 그려진다', () => {
+  const { Paper, Tools, Ink } = I();
+  Paper.panBy(1, 0);                       // 1024px 오른쪽
+  eq(Paper.view.x, 1024);
+  Tools.set('pen');
+  strokeAt([[100, 300], [200, 310], [300, 320]]);
+  const s = Ink.page[Ink.page.length - 1];
+  eq([s.p[0], s.p[1]], [1124, 300]);
+  assert(inkAt(200, 310) > 0, 'drawn where written');
+  Paper.panBy(-1, 0);
+  assert(!inkAt(200, 310), 'moved away with paper');
+  Ink.undo();
+  Tools.set('hand');
+});
+test('확대한 뒤 쓴 획도 종이 좌표: 100%로 돌아가면 같은 자리', () => {
+  const { Paper, Tools, Ink } = I();
+  Paper.set({ x: 0, y: 0, z: 2 });
+  Tools.set('pen');
+  strokeAt([[200, 200], [260, 210], [320, 220]]);
+  const s = Ink.page[Ink.page.length - 1];
+  eq([s.p[0], s.p[1]], [100, 100]);
+  Paper.set({ x: 0, y: 0, z: 1 });
+  assert(inkAt(130, 105) > 0, 'stroke at half position');
+  Ink.undo();
+  Tools.set('hand');
+});
+test('쓰기만 해서는 늘어나지 않는다(늘리기는 끝에서 밀기)', () => {
+  const { Paper, Tools, Ink } = I();
+  Paper.set({ x: 3840 - 1280, y: 0, z: 1 });
+  Tools.set('pen');
+  strokeAt([[1100, 600], [1200, 700], [1270, 715]]);
+  eq([Paper.w, Paper.h], [3840, 720]);
+  Ink.undo();
+  Tools.set('hand');
+});
+test('오른쪽 끝에서 손으로 더 밀었다 놓으면 오른쪽에 한 화면 늘어나고 저장된다', () => {
+  const { Paper, Session } = I();
+  Paper.set({ x: 3840 - 1280, y: 0, z: 1 });
+  touch('pointerdown', 11, 1000, 400);
+  for (let i = 1; i <= 6; i++) touch('pointermove', 11, 1000 - i * 50, 400);
+  assert(Paper.pulling && Paper.pulling.dir === 'x' && Paper.pulling.ready, 'pull ready');
+  assert(!document.querySelector('.ch-paper-pull').hidden, 'pull sign shown');
+  touch('pointerup', 11, 700, 400);
+  eq([Paper.w, Paper.h], [5120, 720]);
+  eq(Session.doc.sizes.p2, [5120, 720]);
+  eq(Paper.view.x, 5120 - 1280, 'shows the new screen');
+  assert(document.querySelector('.ch-paper-pull').hidden, 'sign hidden');
+});
+test('밀던 중 다른 손가락이 닿아도 끌기는 이어지고 놓으면 늘어난다', () => {
+  const { Paper } = I();
+  Paper.set({ x: 5120 - 1280, y: 0, z: 1 });
+  touch('pointerdown', 11, 1000, 400);
+  for (let i = 1; i <= 3; i++) touch('pointermove', 11, 1000 - i * 50, 400);
+  ptr('pointerdown', null, 300, 300, { pointerId: 5, pointerType: 'mouse' });
+  ptr('pointerup', null, 300, 300, { pointerId: 5, pointerType: 'mouse' });
+  for (let i = 4; i <= 6; i++) touch('pointermove', 11, 1000 - i * 50, 400);
+  touch('pointerup', 11, 700, 400);
+  eq(Paper.w, 6400);
+  I().Session.doc.sizes.p2 = [5120, 720];
+  Exploragram.go(0);
+  Exploragram.go(1);
+  eq(Paper.w, 5120);
+  Paper.set({ x: 5120 - 1280, y: 0, z: 1 });
+});
+test('조금만 밀면 늘어나지 않고 끝으로 돌아온다', () => {
+  const { Paper } = I();
+  touch('pointerdown', 11, 1000, 400);
+  for (let i = 1; i <= 3; i++) touch('pointermove', 11, 1000 - i * 20, 400);
+  touch('pointerup', 11, 940, 400);
+  eq([Paper.w, Paper.h], [5120, 720]);
+  eq(Paper.view.x, 5120 - 1280);
+});
+test('아래 끝에서 위로 밀면 아래에 한 화면, 끝에서는 ▼가 ＋ 단추가 된다', () => {
+  const { Paper } = I();
+  assert(Paper.btns.down.classList.contains('is-add'), 'down is +');
+  Paper.unblock();   // 앞 테스트의 끌기 뒤 클릭 막기(0.4초)
+  Paper.btns.down.click();
+  eq(Paper.h, 1440);
+  touch('pointerdown', 11, 600, 600);
+  for (let i = 1; i <= 6; i++) touch('pointermove', 11, 600, 600 - i * 50);
+  touch('pointerup', 11, 600, 300);
+  eq(Paper.h, 2160);
+});
+test('보통 장: 위아래로 밀면 아래로 늘어나고, 좌우로 밀면 장을 넘긴다', () => {
+  const { Paper, Nav } = I();
+  Exploragram.go(0);
+  touch('pointerdown', 11, 600, 650);
+  for (let i = 1; i <= 6; i++) touch('pointermove', 11, 600, 650 - i * 50);
+  touch('pointerup', 11, 600, 350);
+  eq([Paper.w, Paper.h], [1280, 1440]);
+  Paper.set({ x: 0, y: 0, z: 1 });
+  touch('pointerdown', 11, 900, 300);
+  for (let i = 1; i <= 4; i++) touch('pointermove', 11, 900 - i * 60, 305);
+  touch('pointerup', 11, 660, 305);
+  eq(Nav.state.slide, 0, 'grown slide pans instead of turning');
+  I().Session.doc.sizes.p1 = [1280, 720];
+  Exploragram.go(1);
+  Exploragram.go(0);
+  eq(Paper.movable(), false);
+  touch('pointerdown', 11, 900, 300);
+  for (let i = 1; i <= 4; i++) touch('pointermove', 11, 900 - i * 60, 305);
+  touch('pointerup', 11, 660, 305);
+  eq(Nav.state.slide, 1, 'plain slide swipes to next');
+});
+test('data-grow="off"인 장은 밀어도 늘어나지 않는다', () => {
+  const { Paper } = I();
+  Exploragram.go(2);
+  eq([Paper.w, Paper.h], [1280, 1440]);
+  Paper.set({ x: 0, y: 720, z: 1 });
+  touch('pointerdown', 11, 600, 650);
+  for (let i = 1; i <= 6; i++) touch('pointermove', 11, 600, 650 - i * 50);
+  touch('pointerup', 11, 600, 350);
+  eq([Paper.w, Paper.h], [1280, 1440]);
+  assert(!Paper.btns.down.classList.contains('is-add'), 'no + button');
+});
+test('전체 보기는 종이 전체를 한 화면에, 다시 누르면 보던 곳으로', () => {
+  const { Paper } = I();
+  Exploragram.go(1);
+  Paper.set({ x: 1000, y: 0, z: 1.5 });
+  Paper.overview();
+  eq(Paper.view.z, Math.min(1, 1280 / Paper.w, 720 / Paper.h));
+  Paper.overview();
+  eq(Paper.view, { x: 1000, y: 0, z: 1.5 });
+});
+test('장을 넘겼다 돌아오면 보던 곳이 그대로', () => {
+  const { Paper } = I();
+  Exploragram.go(0);
+  Exploragram.go(1);
+  eq(Paper.view, { x: 1000, y: 0, z: 1.5 });
+  Paper.set({ x: 0, y: 0, z: 1 });
+});
+test('두 손가락: 막 시작한 획은 취소되고 확대된다, 남은 손가락은 판서가 되지 않는다', () => {
+  const { Paper, Tools, Ink } = I();
+  Exploragram.go(1);
+  Paper.set({ x: 0, y: 0, z: 1 });
+  const n = Ink.page.length;
+  Tools.set('pen');
+  touch('pointerdown', 11, 500, 360);
+  touch('pointermove', 11, 520, 360);
+  touch('pointerdown', 12, 700, 360);
+  assert(!Ink.gesture, 'stroke cancelled');
+  touch('pointermove', 11, 400, 360);
+  touch('pointermove', 12, 800, 360);
+  assert(Paper.view.z > 1.25 && Paper.view.z < 1.45, `zoomed ${Paper.view.z}`);   // 300px에서 확대 시작 → 400px
+  touch('pointerup', 12, 800, 360);
+  touch('pointermove', 11, 300, 300);
+  touch('pointerup', 11, 300, 300);
+  eq(Ink.page.length, n, 'no stroke added');
+  Paper.set({ x: 0, y: 0, z: 1 });
+  Tools.set('hand');
+});
+test('두 손가락으로 끌 때 사이가 조금 변해도 배율은 그대로, 종이만 옮겨진다', () => {
+  const { Paper, Tools, Ink } = I();
+  Exploragram.go(1);
+  Paper.set({ x: 1000, y: 0, z: 1 });
+  Tools.set('pen');
+  const n = Ink.page.length;
+  touch('pointerdown', 11, 500, 360);
+  touch('pointerdown', 12, 700, 360);
+  // 실제 손가락처럼 잘게(한 번에 10px) 움직이고, 두 손가락 사이는 조금씩(모두 5%쯤) 변한다
+  for (let i = 1; i <= 30; i++) { touch('pointermove', 11, 500 - i * 10, 360); touch('pointermove', 12, 700 - i * 10 + i * 0.3, 360); }
+  eq(Paper.view.z, 1, 'no zoom');
+  touch('pointerup', 11, 200, 360);
+  touch('pointerup', 12, 409, 360);
+  assert(Paper.view.x > 1250, `moved ${Paper.view.x}`);
+  eq(Ink.page.length, n, 'no stroke');
+  Paper.set({ x: 0, y: 0, z: 1 });
+  Tools.set('hand');
+});
+test('손바닥·주먹이 세 점 이상으로 닿아 문지르면 지우고, 되돌리기 한 번에 돌아온다', () => {
+  const { Paper, Tools, Ink } = I();
+  Exploragram.go(1);
+  Paper.set({ x: 0, y: 0, z: 1 });
+  Tools.set('pen');
+  strokeAt([[300, 300], [400, 310], [500, 320]]);
+  strokeAt([[300, 500], [400, 510], [500, 520]]);
+  strokeAt([[1000, 100], [1100, 110]]);
+  const n = Ink.page.length;
+  touch('pointerdown', 11, 300, 280);
+  touch('pointerdown', 12, 340, 300);
+  touch('pointerdown', 13, 320, 330);
+  assert(Paper.rub, 'rubbing');
+  for (let i = 1; i <= 8; i++) { touch('pointermove', 11, 300 + i * 30, 280 + i * 25); touch('pointermove', 12, 340 + i * 30, 300 + i * 25); touch('pointermove', 13, 320 + i * 30, 330 + i * 25); }
+  touch('pointerup', 11, 540, 480); touch('pointerup', 12, 580, 500); touch('pointerup', 13, 560, 530);
+  assert(!Paper.rub, 'ended');
+  eq(Ink.page.length, n - 2, 'two strokes erased, far one stays');
+  eq(Paper.view.z, 1, 'did not zoom');
+  Ink.undo();
+  eq(Ink.page.length, n, 'undo restores both');
+  Ink.undo(); Ink.undo(); Ink.undo();
+  Tools.set('hand');
+});
+test('손 도구로 끌면 종이가 옮겨지고 장은 넘어가지 않는다', () => {
+  const { Paper, Nav } = I();
+  Exploragram.go(1);
+  Paper.set({ x: 0, y: 0, z: 1 });
+  touch('pointerdown', 11, 900, 400);
+  for (let i = 1; i <= 5; i++) touch('pointermove', 11, 900 - i * 100, 400);
+  touch('pointerup', 11, 400, 400);
+  eq(Nav.state.slide, 1);
+  eq(Paper.view.x, 500);
+  Paper.set({ x: 0, y: 0, z: 1 });
+});
+test('캔버스는 화면 크기 그대로(긴 종이 전체 크기가 아니다), 밀도 상한', () => {
+  const { Ink, Stage } = I();
+  const dpr = Math.min(devicePixelRatio, 1.5);
+  eq(Ink.cv.pen.width, Math.round(1280 * Stage.scale * dpr));
+});
+test('늘어난 크기는 정화(sanitizeDoc)를 지나도 남고, 이상한 값은 버린다', () => {
+  const { InkModel } = I();
+  const d = InkModel.sanitizeDoc({ slides: {}, sizes: { a: [3000, 900], b: ['x', 1], __proto__: [1, 1] }, boards: [{ bg: 'grid', strokes: [], size: [2560, 1440] }] });
+  eq(d.sizes, { a: [3000, 900] });
+  eq(d.boards[0].size, [2560, 1440]);
+});
+test('보통 장에서 확대(＋)하면 단추줄이 나오고 100%로 돌아가면 숨는다', () => {
+  const { Paper } = I();
+  Exploragram.go(0);
+  Paper.zoomBy(1.25);
+  assert(!document.querySelector('.ch-paper-bar').hidden, 'bar shown when zoomed');
+  Paper.zoomReset();
+  assert(document.querySelector('.ch-paper-bar').hidden, 'bar hidden at 100%');
+  assert(!document.getElementById('p1').classList.contains('ch-paper'), 'unstyled');
+});
+</script>
+</body>
+</html>

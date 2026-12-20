@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko" data-deck="test-toolbar-bottom" data-live="off" data-toolbar="bottom" data-tool="pen">
+<head>
+<meta charset="utf-8">
+<title>toolbar bottom</title>
+<link rel="stylesheet" href="../../engine/exploragram.css">
+<script defer src="../../engine/exploragram.js"></script>
+<script src="harness.js"></script>
+<script src="pointer.js"></script>
+</head>
+<body>
+<section class="slide" id="a"><h2>첫째</h2></section>
+<section class="slide" id="b"><h2>둘째</h2></section>
+<pre id="results" data-summary="pending"></pre>
+<script>
+const I = () => Exploragram._internal;
+const bar = () => document.querySelector('.ch-toolbar');
+const b = (name) => bar().querySelector(`[data-name="${name}"]`);
+
+test('data-live="off": 실시간 단추가 없고 설정에도 실시간 스위치가 없다', () => {
+  assert(!document.querySelector('.ch-live-fab'), 'no live button');
+  eq(I().Settings.enabled('live'), false);
+  const panel = I().Settings.panel();
+  assert(!panel.querySelector('[data-key="live"]') && !panel.querySelector('[data-key="liveInk"]'), 'no live switches');
+  assert(panel.querySelector('[data-key="ink"]'), 'other switches stay');
+});
+test('data-tool="pen": 펜을 든 채로 시작한다', () => {
+  eq(I().Tools.current, 'pen');
+});
+const pop = () => document.querySelector('.ch-pop-size');
+const slide = (r, v) => { r.value = String(v); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); };
+test('하단바에는 「굵기」 단추 하나: 누르면 가늘게·보통·굵게와 세밀 조정 슬라이더(펜 1~40)', async () => {
+  const { Tools, Ink, Store } = I();
+  assert(b('size'), 'size button');
+  eq(bar().querySelectorAll('.ch-tb-width, .ch-tb-size-range').length, 0, 'no inline width controls');
+  Tools.set('pen');
+  b('size').click();
+  await wait(20);
+  assert(pop(), 'popover open');
+  eq(pop().querySelectorAll('.ch-size-preset').length, 3);
+  const r = pop().querySelector('.ch-size-range');
+  eq([r.min, r.max, r.value], ['1', '40', '6']);
+  eq(pop().querySelectorAll('.ch-size-preset')[1].getAttribute('aria-pressed'), 'true');
+  pop().querySelectorAll('.ch-size-preset')[2].click();
+  eq(Tools.penWidth, 12);
+  eq(r.value, '12');
+  slide(r, 9);
+  eq(Tools.penWidth, 9);
+  eq(pop().querySelector('.ch-size-out').textContent, '9');
+  eq(pop().querySelectorAll('.ch-size-preset')[2].getAttribute('aria-pressed'), 'false');
+  await wait(50);
+  eq((await Store.get('toolbar')).penWidth, 9);
+  b('size').click();
+  await wait(20);
+  assert(!pop(), 'closed');
+  drag(null, [200, 300], [400, 320]);
+  eq(Ink.page[Ink.page.length - 1].w, 9);
+  Ink.undo();
+});
+test('형광펜을 들고 「굵기」를 누르면 형광펜 굵기(8~60)', async () => {
+  const { Tools, Ink } = I();
+  Tools.set('hl');
+  b('size').click();
+  await wait(20);
+  const r = pop().querySelector('.ch-size-range');
+  eq([r.min, r.max, r.value], ['8', '60', '24']);
+  slide(r, 40);
+  eq(Tools.hlWidth, 40);
+  eq(Tools.current, 'hl');
+  b('size').click();
+  await wait(20);
+  drag(null, [200, 300], [400, 320]);
+  eq(Ink.page[Ink.page.length - 1].w, 40);
+  Ink.undo();
+  Tools.hlWidth = 24;
+  Tools.penWidth = 6;
+  Tools.set('hand');
+});
+test('data-toolbar="bottom": 아래 툴바가 늘 보이고 떠 있는 도구 단추는 없다', () => {
+  assert(!bar().hidden && bar().dataset.dock === 'bottom', 'bar shown');
+  assert(!document.querySelector('.ch-hud'), 'no floating hud');
+  const r = bar().getBoundingClientRect();
+  assert(Math.abs(r.bottom - innerHeight) < 1, 'at bottom');
+  for (const n of ['prev', 'next', 'pen', 'hl', 'eraser', 'style', 'size', 'undo', 'clear', 'board', 'class', 'gear', 'fold']) assert(b(n), `has ${n}`);
+});
+test('무대가 툴바에 가리지 않는다', async () => {
+  await wait(150);   // 늦게 들어온 단추로 바 높이가 바뀌면 ResizeObserver가 다시 잰다
+  const deck = I().Stage.deck.getBoundingClientRect();
+  assert(deck.bottom <= bar().getBoundingClientRect().top + 1, 'deck above bar');
+});
+test('형광펜 단추, 이전·다음 단추', () => {
+  const { Tools, Nav } = I();
+  b('hl').click();
+  eq(Tools.current, 'hl');
+  b('next').click();
+  eq(Nav.state.slide, 1);
+  b('prev').click();
+  eq(Nav.state.slide, 0);
+  Tools.set('hand');
+});
+test('접으면 「도구」 단추만 남고, 슬라이드 크기와 자리는 그대로다', async () => {
+  const before = I().Stage.deck.getBoundingClientRect().toJSON();
+  b('fold').click();
+  await wait(50);
+  assert(bar().classList.contains('is-folded'), 'folded');
+  eq(I().Stage.deck.getBoundingClientRect().toJSON(), before, 'deck unchanged');
+  eq(I().Toolbar.prefs.folded, true);
+  eq((await I().Store.get('toolbar')).folded, true);   // 다음에 열어도 접힌 채로
+  b('fold').click();
+  await wait(50);
+  assert(!bar().classList.contains('is-folded'), 'unfolded');
+  eq(I().Stage.deck.getBoundingClientRect().toJSON(), before, 'deck unchanged');
+  eq(I().Toolbar.prefs.folded, false);
+});
+</script>
+</body>
+</html>

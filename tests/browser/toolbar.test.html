@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="ko" data-deck="test-toolbar">
+<head>
+<meta charset="utf-8">
+<title>toolbar</title>
+<link rel="stylesheet" href="../../engine/exploragram.css">
+<script defer src="../../engine/exploragram.js"></script>
+<script src="harness.js"></script>
+<script src="pointer.js"></script>
+</head>
+<body>
+<section class="slide" id="t1"><h2>하나</h2></section>
+<section class="slide" id="t2"><h2>둘</h2></section>
+<pre id="results" data-summary="pending"></pre>
+<script>
+const I = () => Exploragram._internal;
+const btn = (name) => document.querySelector(`.ch-toolbar [data-name="${name}"], .ch-edge-nav[data-name="${name}"]`);
+const key = (k, opts) => document.dispatchEvent(new KeyboardEvent('keydown', Object.assign({ key: k, bubbles: true, cancelable: true }, opts)));
+
+test('툴바가 있고 처음에는 손 모드', () => {
+  assert(document.querySelector('.ch-toolbar'), 'toolbar');
+  eq(I().Tools.current, 'hand');
+  eq(btn('hand').getAttribute('aria-pressed'), 'true');
+});
+test('도구 버튼과 단축키', () => {
+  btn('pen').click();
+  eq(I().Tools.current, 'pen');
+  eq(btn('pen').getAttribute('aria-pressed'), 'true');
+  key('h'); eq(I().Tools.current, 'hl');
+  key('e'); eq(I().Tools.current, 'eraser');
+  key('l'); eq(I().Tools.current, 'laser');
+  key('p'); eq(I().Tools.current, 'pen');
+  key('Escape'); eq(I().Tools.current, 'hand');
+});
+test('◀ ▶ 버튼은 펜을 든 채로도 넘긴다', () => {
+  btn('pen').click();
+  btn('next').click(); eq(I().Nav.state.slide, 1);
+  btn('prev').click(); eq(I().Nav.state.slide, 0);
+  eq(I().Tools.current, 'pen');
+});
+test('색 팝오버: 색을 고르면 펜 색이 바뀌고 닫힌다', () => {
+  btn('style').click();
+  const sw = document.querySelectorAll('.ch-pop .ch-swatch');
+  eq(sw.length, 5);
+  sw[1].click();
+  eq(I().Tools.penColor, '#D7263D');
+  eq(document.querySelector('.ch-pop'), null);
+});
+test('굵기 선택', () => {
+  btn('style').click();
+  document.querySelectorAll('.ch-pop .ch-width')[2].click();
+  eq(I().Tools.penWidth, 12);
+});
+test('형광펜일 때는 형광펜 색 4개', () => {
+  btn('hl').click();
+  btn('style').click();
+  eq(document.querySelectorAll('.ch-pop .ch-swatch').length, 4);
+  document.querySelectorAll('.ch-pop .ch-swatch')[2].click();
+  eq(I().Tools.hlColor, '#FFB3D1');
+});
+test('되돌리기 버튼과 Ctrl+Z', () => {
+  btn('pen').click();
+  drag(null, [100, 300], [300, 320]);
+  drag(null, [100, 400], [300, 420]);
+  eq(I().Ink.page.length, 2);
+  btn('undo').click(); eq(I().Ink.page.length, 1);
+  key('z', { ctrlKey: true }); eq(I().Ink.page.length, 0);
+});
+test('이 장 지우기는 묻지 않고 지우고, 되돌리기 한 번에 모두 돌아온다', () => {
+  window.confirm = () => { throw new Error('native confirm'); };   // 기본 확인창은 쓰지 않는다
+  drag(null, [100, 300], [300, 320]);
+  drag(null, [100, 400], [300, 420]);
+  btn('clear').click();
+  eq(I().Ink.page.length, 0);
+  btn('undo').click();
+  eq(I().Ink.page.length, 2);
+  btn('clear').click();
+  eq(I().Ink.page.length, 0);
+});
+test('화면 안 확인창: 확인·취소·Esc·글자 입력', async () => {
+  const { Ask } = I();
+  let p = Ask.ask('지울까요?', { ok: '지우기' });
+  const box = document.querySelector('.ch-ask');
+  assert(box, 'dialog shown');
+  eq(box.querySelector('.ch-ask-ok').textContent, '지우기');
+  box.querySelector('.ch-ask-ok').click();
+  eq(await p, true);
+  assert(!document.querySelector('.ch-ask'), 'closed');
+  p = Ask.ask('지울까요?');
+  document.querySelector('.ch-ask-no').click();
+  eq(await p, false);
+  p = Ask.ask('지울까요?');
+  document.querySelector('.ch-ask').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  eq(await p, false);
+  p = Ask.ask('반 이름', { input: '' });
+  const input = document.querySelector('.ch-ask-input');
+  input.value = '5반';
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  eq(await p, '5반');
+  const slide = I().Nav.state.slide;
+  p = Ask.ask('알림', { alert: true });
+  document.querySelector('.ch-ask-ok').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  eq(I().Nav.state.slide, slide);                   // 창 안의 키는 장을 넘기지 않는다
+  document.querySelector('.ch-ask-ok').click();
+  eq(await p, true);
+});
+test('화면 아래에는 툴바가 없고 무대 여백도 없다', () => {
+  assert(document.querySelector('.ch-toolbar').hidden, '툴바는 더보기 안에 숨어 있다');
+  eq(document.querySelector('.ch-tb-handle'), null);
+  for (const side of ['bottom', 'left', 'right']) eq(document.documentElement.style.getPropertyValue(`--ch-reserve-${side}`), '0px', side);
+  for (const name of ['dock', 'collapse', 'prev', 'next']) eq(document.querySelector(`.ch-toolbar [data-name="${name}"]`), null, name);
+});
+test('가장자리 탭: 왼쪽 ‹는 이전, 오른쪽 ›는 다음이고 화면 끝에 붙어 있다', () => {
+  const prev = document.querySelector('.ch-edge-nav[data-side="left"]');
+  const next = document.querySelector('.ch-edge-nav[data-side="right"]');
+  eq(prev.dataset.name, 'prev'); eq(next.dataset.name, 'next');
+  const a = prev.getBoundingClientRect(); const b = next.getBoundingClientRect();
+  assert(a.left <= 1 && b.right >= innerWidth - 1, `끝에 붙음 ${a.left} ${b.right}`);
+  assert(a.height >= 64 && b.height >= 64, '누르기 쉬운 높이');
+  assert(Math.abs(a.top + a.height / 2 - innerHeight / 2) < 2, '세로 가운데');
+  I().Nav.go(0);
+  next.click(); eq(I().Nav.state.slide, 1);
+  prev.click(); eq(I().Nav.state.slide, 0);
+});
+test('반 메뉴: 반을 추가하면 그 반으로 바뀌고 이름이 보인다', async () => {
+  btn('class').click();
+  [...document.querySelectorAll('.ch-pop .ch-menu-item')].find((b) => b.textContent.includes('반 추가')).click();
+  await wait(50);
+  document.querySelector('.ch-ask-input').value = '3반';
+  document.querySelector('.ch-ask-ok').click();
+  await wait(300);
+  eq(I().Session.current, '3반');
+  eq(btn('class').querySelector('span').textContent, '3반');
+});
+test('반 단추: 지금 반 이름이 색 알약으로 보이고, 반을 바꾸면 화면에 잠깐 알린다', async () => {
+  const pill = getComputedStyle(btn('class').querySelector('span'));
+  assert(pill.backgroundColor !== 'rgba(0, 0, 0, 0)' && parseFloat(pill.fontSize) >= 13, `알약 ${pill.backgroundColor} ${pill.fontSize}`);
+  eq(btn('class').getAttribute('aria-label'), '반: 3반', '말줄임돼도 단추 이름에 반 이름 전체');
+  const note = () => document.querySelector('.ch-notice');
+  assert(note() && note().classList.contains('is-on'), '3반을 추가하며 바꿨을 때 알림');
+  eq(note().textContent, '3반 판서로 바꿨어요');
+  eq(note().getAttribute('role'), 'status');
+  await I().Session.switchTo('기본');
+  eq(note().textContent, '기본 판서로 바꿨어요');
+  await wait(2200);
+  assert(!note().classList.contains('is-on'), '2초쯤 뒤 사라진다');
+  await I().Session.switchTo('3반');
+});
+test('툴바 설정은 저장된다', async () => {
+  await wait(100);
+  const saved = await I().Store.get('toolbar');
+  assert(saved.float && typeof saved.float.x === 'number', '떠 있는 단추 자리');
+  eq(saved.penColor, '#D7263D');
+  eq(saved.penWidth, 12);
+});
+
+test('툴바·팝오버·손잡이의 Enter·Space는 장을 넘기지 않고 기본 클릭을 허용한다', () => {
+  const { Nav, Toolbar } = I();
+  Nav.go(0);
+  const press = (target) => {
+    target.focus();
+    for (const k of ['Enter', ' ']) {
+      const e = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+      target.dispatchEvent(e);
+      eq(Nav.state.slide, 0, `${k}: slide`);
+      eq(e.defaultPrevented, false, `${k}: default click allowed`);
+    }
+  };
+  press(btn('pen'));
+  btn('style').click();
+  press(document.querySelector('.ch-pop .ch-swatch'));
+  Toolbar.closePop();
+  btn('class').click();
+  press(document.querySelector('.ch-pop .ch-class'));
+  Toolbar.closePop();
+  press(document.querySelector('.ch-edge-nav[data-name="next"]'));
+  press(document.querySelector('.ch-hud-tab'));
+  document.activeElement.blur();
+});
+
+test('Esc는 색·반 팝오버를 닫고 손 모드로 돌아간다', () => {
+  for (const name of ['style', 'class']) {
+    btn('pen').click();
+    btn(name).click();
+    assert(document.querySelector('.ch-pop'), `${name}: open`);
+    key('Escape');
+    eq(document.querySelector('.ch-pop'), null, `${name}: closed`);
+    eq(I().Tools.current, 'hand');
+  }
+});
+
+test('떠 있는 판서 도구: 처음부터 떠 있고, 누르면 도구가 나오고, 고르면 들어간다', async () => {
+  const T = I().Toolbar;
+  const huds = document.querySelectorAll('.ch-hud');
+  eq(huds.length, 1, '판서 도구 단추는 하나');
+  const hud = huds[0];
+  const tab = hud.querySelector('.ch-hud-tab');
+  const r = tab.getBoundingClientRect();
+  assert(r.left > 8 && r.right < innerWidth - 8, '가장자리에 붙지 않고 떠 있다 ' + r.left);
+  assert(r.width >= 48 && r.height >= 48, '누르기 쉬운 크기 ' + r.width);
+  eq(getComputedStyle(hud.querySelector('.ch-hud-body')).display, 'none');
+  tab.click();
+  eq(tab.getAttribute('aria-expanded'), 'true');
+  for (const b of hud.querySelectorAll('.ch-hud-panel .ch-tb-btn')) {
+    const q = b.getBoundingClientRect();
+    assert(q.width >= 52 && q.height >= 52, `${b.dataset.name} ${q.width}×${q.height}`);
+  }
+  eq(hud.querySelector('.ch-hud-panel [data-name="next"]'), null, '넘기기는 가장자리 탭이 맡는다');
+  hud.querySelector('[data-tool="pen"]').click();
+  eq(I().Tools.current, 'pen');
+  assert(!hud.classList.contains('is-open'), 'closes after pick');
+  eq(btn('pen').getAttribute('aria-pressed'), 'true');
+  tab.click();
+  hud.querySelector('[data-tool="pen"]').click();       // 고른 펜을 다시: 색 고르기
+  assert(document.querySelector('.ch-pop .ch-swatches'), 'style pop');
+  T.closePop();
+  hud.querySelector('[data-tool="hand"]').click();
+  eq(I().Tools.current, 'hand');
+});
+test('더보기: 나머지 수업 도구가 도구판 옆에 펼쳐지고, 도구판을 닫으면 함께 닫힌다', () => {
+  const T = I().Toolbar;
+  const hud = document.querySelector('.ch-hud');
+  hud.querySelector('.ch-hud-tab').click();
+  const more = hud.querySelector('[data-name="more"]');
+  more.click();
+  const bar = document.querySelector('.ch-toolbar');
+  assert(!bar.hidden && hud.contains(bar), '더보기는 도구판 안에 열린다');
+  eq(more.getAttribute('aria-expanded'), 'true');
+  const shown = (n) => { const b = bar.querySelector(`[data-name="${n}"]`); return !!b && b.getClientRects().length > 0; };
+  for (const n of ['style', 'clear', 'class', 'timer', 'toc', 'full']) assert(shown(n), `${n} 보임`);
+  for (const n of ['pen', 'undo', 'slides']) assert(!shown(n), `${n}은 도구판에 있어 뺀다`);
+  const pr = hud.querySelector('.ch-hud-panel').getBoundingClientRect();
+  const br = bar.getBoundingClientRect();
+  assert(br.left >= pr.right, '도구판 옆(화면 가운데 쪽)');
+  assert(br.top >= 0 && br.bottom <= innerHeight && br.right <= innerWidth, '화면 안');
+  btn('timer').click();
+  assert(document.querySelector('.ch-pop'), '더보기 단추의 팝오버');
+  document.querySelector('.ch-pop .ch-tb-btn, .ch-pop button').click();   // 팝오버에서 고르면
+  eq(document.querySelector('.ch-pop'), null);
+  assert(!hud.classList.contains('is-open'), '도구판도 닫혀 화면이 빈다');
+  I().PopTimer && I().PopTimer.close && I().PopTimer.close();
+  hud.querySelector('.ch-hud-tab').click();
+  more.click();
+  bar.querySelector('[data-name="toc"]').click();          // 바로 일하는 단추도 도구판을 닫는다
+  assert(!hud.classList.contains('is-open'), '목차를 누르면 닫힘');
+  I().Panels.toggle(I().Panels.toc);
+  hud.querySelector('.ch-hud-tab').click();
+  more.click();
+  T.setHud(hud, false);
+  assert(bar.hidden && !hud.classList.contains('is-more'), '함께 닫힘');
+});
+test('도구판의 슬라이드 | 칠판도 지금 쪽에 불이 들어온다', () => {
+  const hud = document.querySelector('.ch-hud');
+  hud.querySelector('.ch-hud-tab').click();
+  hud.querySelector('.ch-hud-panel [data-name="board"]').click();
+  assert(I().Board.active, 'board on');
+  eq(hud.querySelector('.ch-hud-panel [data-name="board"]').getAttribute('aria-pressed'), 'true');
+  eq(hud.querySelector('.ch-hud-panel [data-name="slides"]').getAttribute('aria-pressed'), 'false');
+  hud.querySelector('.ch-hud-panel [data-name="slides"]').click();
+  assert(!I().Board.active, 'board off');
+  eq(hud.querySelector('.ch-hud-panel [data-name="slides"]').getAttribute('aria-pressed'), 'true');
+  I().Toolbar.setHud(hud, false);
+});
+test('판서 도구 단추를 끌면 어디로든 옮겨지고, 화면 끝에 놓아도 떠 있으며 자리는 저장된다', async () => {
+  const T = I().Toolbar;
+  const hud = document.querySelector('.ch-hud');
+  const tab = hud.querySelector('.ch-hud-tab');
+  const at = (type, x, y) => tab.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'touch', isPrimary: true, clientX: x, clientY: y, buttons: type === 'pointerup' ? 0 : 1 }));
+  const r = tab.getBoundingClientRect();
+  at('pointerdown', r.left + 5, r.top + 10);
+  at('pointermove', 400, 300);
+  at('pointermove', 500, 260);
+  at('pointerup', 500, 260);
+  tab.click();                                      // 끌기 끝의 클릭은 도구판을 열지 않는다
+  assert(!hud.classList.contains('is-open'), 'not opened by drag');
+  await wait(400);
+  const f = tab.getBoundingClientRect();
+  assert(f.left > 300, 'moved ' + f.left);
+  tab.click();
+  assert(hud.classList.contains('is-open'), 'tap opens');
+  const panel = hud.querySelector('.ch-hud-panel').getBoundingClientRect();
+  assert(panel.left >= f.right, 'panel opens toward center');
+  assert(panel.top >= 0 && panel.bottom <= innerHeight, 'panel inside screen');
+  T.setHud(hud, false);
+  await wait(100);
+  const saved = await I().Store.get('toolbar');
+  assert(saved.float.x > 0 && saved.float.x < 1, 'saved float x');
+  // 오른쪽 끝에 놓아도 가장자리 탭이 되지 않는다(가장자리는 넘기기 자리)
+  const g = tab.getBoundingClientRect();
+  at('pointerdown', g.left + 10, g.top + 10);
+  at('pointermove', innerWidth - 5, 200);
+  at('pointerup', innerWidth - 5, 200);
+  await wait(400);
+  const e = tab.getBoundingClientRect();
+  assert(e.width >= 48 && e.right <= innerWidth, '동그란 단추 그대로 ' + e.width);
+  tab.click();
+  const pr = hud.querySelector('.ch-hud-panel').getBoundingClientRect();
+  assert(pr.right <= e.left, '오른쪽에 있으면 도구판은 왼쪽(가운데 쪽)으로');
+  T.setHud(hud, false);
+  T.prefs.hud = { x: 0.03, y: 0.8 };
+  T.placeHud(hud);
+  T.savePrefs();
+});
+test('색 창이 열려 있을 때 무대를 누르면 닫기만 하고 판서가 되지 않는다', () => {
+  I().Tools.set('pen');
+  btn('style').click();
+  assert(document.querySelector('.ch-pop'), 'pop open');
+  const before = I().Ink.page.length;
+  drag(null, [300, 300], [400, 320]);
+  assert(!document.querySelector('.ch-pop'), 'pop closed');
+  eq(I().Ink.page.length, before);
+  I().Tools.set('hand');
+});
+</script>
+</body>
+</html>

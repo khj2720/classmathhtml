@@ -1,0 +1,38 @@
+/* 긴 종이(16-paper.js): 화면보다 큰 장·칠판 쪽. 무대 창(1280×720) 밖은 잘라 낸다. */
+.ch-deck.ch-deck-paper { overflow: hidden; }
+.slide.ch-paper, .ch-board.ch-paper { right: auto; bottom: auto; transform-origin: 0 0; }
+.slide.ch-paper.is-active { animation: none; }
+/* 옮기는 동안 장을 한 장의 그림처럼 합성해 손가락을 바로 따라오게 한다 */
+.ch-paper-moving { will-change: transform; }
+.ch-ink canvas { transform-origin: 0 0; }
+/* 위 가운데 단추줄: 미니맵, ◀▲▼▶, − 배율 ＋, 전체 보기, 접기 */
+.ch-paper-bar { position: fixed; left: 50%; top: 10px; z-index: 51; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 18px; background: var(--ch-ui); color: var(--ch-ui-fg); box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111, 0 8px 22px rgba(0, 0, 0, .35); font-family: var(--ch-font); touch-action: none; user-select: none; -webkit-user-select: none; }
+.ch-paper-bar[hidden] { display: none; }
+.ch-paper-group { display: flex; gap: 4px; }
+.ch-paper-btn { all: unset; box-sizing: border-box; display: grid; place-items: center; min-width: 52px; height: 52px; padding: 0 10px; border-radius: 12px; background: rgba(255, 255, 255, .1); color: inherit; font: 700 20px/1 var(--ch-font); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ch-paper-btn[data-name="reset"], .ch-paper-btn[data-name="all"], .ch-paper-btn[data-name="fold"] { font-size: 16px; min-width: 64px; }
+/* 접으면 「확대·이동 ▼」 단추 하나만 */
+.ch-paper-bar.is-folded { padding: 4px; }
+.ch-paper-bar.is-folded > :not([data-name="fold"]) { display: none; }
+.ch-paper-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.ch-paper-btn:active { transform: scale(.94); }
+.ch-paper-btn:disabled { opacity: .3; cursor: default; }
+.ch-paper-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ch-paper-map { position: relative; flex: none; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 4px; background: rgba(255, 255, 255, .12); cursor: pointer; touch-action: none; }
+.ch-paper-map-view { position: absolute; box-sizing: border-box; border: 2px solid var(--accent); background: rgba(255, 255, 255, .25); border-radius: 2px; pointer-events: none; }
+/* 좁은 화면: 단추를 줄이고 넘치면 두 줄로 */
+@media (max-width: 1100px) {
+  .ch-paper-bar { gap: 6px; padding: 6px; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+  .ch-paper-btn { min-width: 40px; height: 40px; padding: 0 6px; font-size: 16px; }
+  .ch-paper-btn[data-name="reset"], .ch-paper-btn[data-name="all"], .ch-paper-btn[data-name="fold"] { font-size: 14px; min-width: 48px; }
+}
+@media (max-width: 700px) { .ch-paper-map { display: none; } }
+/* 끝에서 밀 때: 「＋ 놓으면 한 화면 추가」 (무대 창 오른쪽·아래 끝에서 민 만큼 나온다) */
+.ch-paper-pull { position: absolute; z-index: 40; display: flex; align-items: center; justify-content: center; gap: 10px; box-sizing: border-box; padding: 14px 20px; border-radius: 18px; background: rgba(22, 24, 29, .82); color: #fff; font: 700 22px/1.2 var(--ch-font); pointer-events: none; opacity: calc(.35 + var(--k, 0) * .65); }
+.ch-paper-pull[hidden] { display: none; }
+.ch-paper-pull b { font-size: 40px; line-height: 1; }
+.ch-paper-pull.is-ready { background: var(--accent); }
+.ch-paper-pull[data-dir="x"] { right: 16px; top: 50%; flex-direction: column; width: 150px; text-align: center; transform: translate(calc((1 - var(--k, 0)) * 60px), -50%); }
+.ch-paper-pull[data-dir="y"] { bottom: 16px; left: 50%; transform: translate(-50%, calc((1 - var(--k, 0)) * 40px)); }
+.ch-paper-btn.is-add { background: var(--accent); color: #fff; font-size: 26px; }
+@media print { .ch-paper-bar { display: none !important; } }

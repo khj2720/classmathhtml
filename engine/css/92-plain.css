@@ -1,0 +1,35 @@
+/* 기본 변환(판서 보조) 모드: <html data-mode="plain">
+   원본을 그대로 옮긴 수업 파일. 글자는 작게, 문제마다 풀이 공간을 넉넉히 둔다.
+   글자 크기는 여기 숫자만 바꾸면 모든 기본 변환 파일에 함께 적용된다(점검 최소 20px). */
+html[data-mode="plain"] { --ch-body: 22px; }
+html[data-mode="plain"] .slide { padding-left: 56px; padding-right: 56px; padding-bottom: 32px; }   /* 위쪽은 테마의 머리 띠 자리라 그대로 둔다 */
+html[data-mode="plain"] .slide h2, html[data-mode="plain"] [data-theme="ppt"] .slide h2:not([data-n]) { margin-bottom: 14px; font-size: 30px; }
+html[data-mode="plain"] .slide h3 { margin-bottom: 8px; font-size: 24px; }
+html[data-mode="plain"] .slide p, html[data-mode="plain"] .slide li { margin-bottom: 8px; line-height: 1.55; }
+html[data-mode="plain"] .slide table { font-size: 20px; }
+html[data-mode="plain"] .slide th, html[data-mode="plain"] .slide td { padding: 6px 12px; border: 1.5px solid var(--ch-line, #DDD7CC); }
+html[data-mode="plain"] .slide td { height: 2.4em; min-width: 5em; }   /* 표 칸에 펜으로 쓸 자리 */
+
+/* 문제 하나: 번호 + 발문 + 풀이 공간
+   <div class="prob" data-n="1"><p>문제</p><div class="space"></div></div>
+   두 문제를 나란히: <div class="probs"> … </div> */
+.slide .prob { position: relative; padding-left: 2em; margin: 0 0 6px; }
+.slide .prob[data-n]::before { content: attr(data-n) "."; position: absolute; left: 0; top: 0; font-weight: 800; line-height: 1.55; color: var(--accent); }
+.slide .prob > .space { height: var(--h, 220px); }
+.slide .probs { display: grid; grid-template-columns: 1fr 1fr; gap: 0 48px; align-items: start; }
+.slide .probs > .prob + .prob { border-left: 1.5px dashed var(--ch-line, #DDD7CC); padding-left: calc(2em + 24px); margin-left: -24px; }
+.slide .probs > .prob + .prob[data-n]::before { left: 24px; }
+.slide .choices { display: flex; flex-wrap: wrap; gap: 4px 36px; margin: 4px 0 0; padding: 0; list-style: none; }
+
+/* PPT 배치 그대로: <section class="slide pp">. 안의 요소는 PPT의 자리·크기(px) 그대로 놓고, 글자 크기도 PPT 그대로다.
+   .pp-t 글상자, .pp-img 그림, .pp-shape 글 없는 도형(빈칸 상자 포함), .pp-line 선, .pp-tbl 표 */
+.slide.pp { padding: 0 !important; background: #FFFFFF; }
+.slide.pp::before { content: none !important; }
+.slide.pp > :is(.pp-t, .pp-img, .pp-shape, .pp-line, .pp-tbl) { position: absolute; box-sizing: border-box; margin: 0; }
+.slide.pp .pp-t { display: flex; flex-direction: column; overflow: visible; line-height: 1.2; color: var(--ch-ink); }
+.slide.pp .pp-t p { margin: 0; line-height: inherit; }
+.slide.pp .pp-img { max-width: none; object-fit: fill; }
+.slide.pp .pp-line { height: 0; transform-origin: 0 50%; }
+.slide.pp .pp-tbl table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 18px; }
+.slide.pp .pp-tbl :is(td, th) { height: auto; min-width: 0; padding: 4px 8px; border: 1.5px solid #555; vertical-align: middle; }
+.slide.pp .pp-tbl p { margin: 0; line-height: 1.25; }

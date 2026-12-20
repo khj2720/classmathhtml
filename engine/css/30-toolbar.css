@@ -1,0 +1,97 @@
+.ch-toolbar { display: flex; align-items: center; gap: 6px; padding: 8px 10px; background: var(--ch-ui); color: var(--ch-ui-fg); border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); font-family: var(--ch-font); }
+.ch-toolbar[hidden] { display: none; }
+.ch-tb-group { display: flex; align-items: center; gap: 4px; }
+.ch-tb-group:empty { display: none; }
+.ch-tb-group + .ch-tb-group { padding-left: 6px; border-left: 1px solid rgba(255, 255, 255, .12); }
+.ch-tb-btn { all: unset; box-sizing: border-box; min-width: 52px; height: 56px; padding: 6px 6px 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; cursor: pointer; color: var(--ch-ui-fg); font: 600 11px/1 var(--ch-font); white-space: nowrap; -webkit-tap-highlight-color: transparent; transition: background .15s, transform .15s; }
+.ch-tb-btn:hover { background: var(--ch-ui-2); }
+.ch-tb-btn:active { transform: scale(.95); }
+.ch-tb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ch-tb-btn[aria-pressed="true"] { background: var(--accent); color: #fff; }
+/* 「반」 단추: 지금 반 이름을 색 알약으로(판서는 반마다 따로 저장된다). 옆 붙임에서도 이름은 보인다 */
+.ch-tb-btn[data-name="class"] span { max-width: 6em; overflow: hidden; text-overflow: ellipsis; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 13px; font-weight: 800; line-height: 1.1; }
+/* 반을 바꾸면 화면 가운데에 잠깐: 「B반 판서로 바꿨어요」 */
+.ch-notice { position: fixed; z-index: 85; left: 16px; right: 16px; top: 40%; box-sizing: border-box; width: fit-content; margin: 0 auto; padding: 16px 28px; border-radius: 18px; background: var(--ch-ui); color: var(--ch-ui-fg); font: 700 28px/1.35 var(--ch-font); text-align: center; word-break: keep-all; overflow-wrap: anywhere; box-shadow: 0 16px 40px rgba(0, 0, 0, .4); pointer-events: none; transform: translateY(-50%); opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s; }
+.ch-notice.is-on { opacity: 1; visibility: visible; transition: opacity .2s; }
+.ch-notice b { color: var(--accent); font-weight: 900; }
+@media print { .ch-notice { display: none !important; } }
+.ch-icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ch-icon-style path { fill: var(--swatch, currentColor); stroke: rgba(255, 255, 255, .6); stroke-width: 1.5; }
+.ch-pop { position: fixed; z-index: 75; min-width: 200px; max-width: min(420px, 92vw); padding: 14px; background: var(--ch-ui); color: var(--ch-ui-fg); border-radius: 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, .4); font-family: var(--ch-font); animation: ch-pop .3s var(--ch-ease-out); }
+.ch-pop h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--ch-ui-mute); }
+.ch-swatches, .ch-widths, .ch-class-list { display: flex; flex-wrap: wrap; gap: 8px; }
+.ch-widths { margin-top: 12px; }
+.ch-swatch, .ch-width, .ch-class, .ch-menu-item { all: unset; box-sizing: border-box; cursor: pointer; }
+.ch-swatch { width: 44px; height: 44px; border-radius: 50%; background: var(--c); border: 3px solid transparent; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.ch-swatch[aria-pressed="true"] { border-color: #fff; }
+.ch-width { width: 56px; height: 44px; display: grid; place-items: center; border-radius: 10px; background: var(--ch-ui-2); }
+.ch-width::before { content: ""; width: 32px; height: var(--w); border-radius: 99px; background: currentColor; }
+.ch-width[aria-pressed="true"] { outline: 2px solid var(--accent); }
+.ch-class { min-width: 64px; height: 44px; padding: 0 14px; display: grid; place-items: center; border-radius: 10px; background: var(--ch-ui-2); font-size: 15px; font-weight: 600; }
+.ch-class[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.ch-pop-class .ch-class-list { margin-bottom: 8px; }
+.ch-menu-item { display: block; width: 100%; margin-top: 6px; padding: 12px; border-radius: 10px; font-size: 15px; }
+.ch-menu-item:hover, .ch-menu-item:focus-visible { background: var(--ch-ui-2); }
+/* 화면 양옆 가장자리의 반원 탭: 왼쪽 ‹ 이전 장, 오른쪽 › 다음 장(30-toolbar의 buildEdges). */
+.ch-edge-nav { all: unset; position: fixed; top: 50%; z-index: 52; box-sizing: border-box; display: grid; place-items: center; width: 28px; height: 80px; margin-top: -40px; background: var(--ch-ui); color: var(--ch-ui-fg); cursor: pointer; opacity: .85; -webkit-tap-highlight-color: transparent; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111, 0 6px 18px rgba(0, 0, 0, .35); transition: opacity .15s, transform .15s; }
+.ch-edge-nav[data-side="left"] { left: 0; border-radius: 0 16px 16px 0; }
+.ch-edge-nav[data-side="right"] { right: 0; border-radius: 16px 0 0 16px; }
+.ch-edge-nav:hover { opacity: 1; }
+.ch-edge-nav:active { transform: scale(.94); }
+.ch-edge-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ch-edge-nav .ch-icon { width: 22px; height: 22px; stroke-width: 2.5; }
+/* 떠 있는 판서 도구 단추(HUD). 누르면 이름 달린 도구판이 화면 가운데 쪽으로 나오고, 끌면 어디든 옮긴다.
+   도구판의 「더보기」는 나머지 수업 도구(.ch-toolbar)를 도구판 옆에 펼친다. 자리는 30-toolbar가 정한다. */
+.ch-hud { position: fixed; left: 0; top: 50%; z-index: 52; font-family: var(--ch-font); }
+.ch-hud[hidden] { display: none; }
+.ch-hud-tab { all: unset; box-sizing: border-box; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--ch-ui); color: var(--ch-ui-fg); opacity: .85; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111, 0 6px 18px rgba(0, 0, 0, .35); cursor: grab; touch-action: none; -webkit-tap-highlight-color: transparent; transition: opacity .15s; }
+.ch-hud-tab:hover, .ch-hud.is-open .ch-hud-tab { opacity: 1; }
+.ch-hud-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ch-hud-tab .ch-icon { width: 24px; height: 24px; }
+.ch-hud-body { position: absolute; top: 50%; display: none; align-items: flex-end; gap: 8px; transform: translate(var(--dx, 0px), calc(-50% + var(--dy, 0px))); }
+.ch-hud[data-open="right"] .ch-hud-body { left: calc(100% + 10px); }
+.ch-hud[data-open="left"] .ch-hud-body { right: calc(100% + 10px); flex-direction: row-reverse; }
+.ch-hud.is-open .ch-hud-body { display: flex; }
+.ch-hud-panel { display: flex; flex-direction: column; gap: 2px; padding: 8px 6px; max-height: calc(100vh - 16px); overflow-y: auto; box-sizing: border-box; background: var(--ch-ui); color: var(--ch-ui-fg); border-radius: 18px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.ch-hud-panel .ch-tb-btn { min-width: 60px; height: 54px; }
+.ch-hud-panel .ch-seg { flex-direction: column; }
+.ch-hud-panel .ch-tb-btn[data-name="more"] { margin-top: 4px; }
+/* 더보기: 나머지 수업 도구를 네 칸 격자로 펼친다. 판서 도구·되돌리기·슬라이드|칠판은 도구판에 있으니 뺀다 */
+.ch-toolbar[data-dock="float"] { display: grid; grid-template-columns: repeat(4, 64px); grid-auto-flow: row dense; gap: 4px; padding: 8px; max-height: calc(100vh - 16px); overflow-y: auto; box-sizing: border-box; }
+.ch-toolbar[data-dock="float"][hidden] { display: none; }
+.ch-toolbar[data-dock="float"] .ch-tb-group { display: contents; }
+.ch-toolbar[data-dock="float"] :is(.ch-tb-tools, .ch-tb-edit [data-name="undo"], .ch-tb-board > .ch-seg) { display: none; }
+.ch-toolbar[data-dock="float"] .ch-tb-btn { width: 64px; min-width: 0; padding-left: 2px; padding-right: 2px; }
+.ch-toolbar[data-dock="float"] .ch-tb-btn span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.ch-toolbar[data-dock="float"] .ch-tb-btn[data-name="class"] span { max-width: 56px; padding: 2px 6px; }
+/* 좁은 화면: 더보기를 펼치면 도구판은 「더보기」 단추만 남기고, 격자는 세 칸 */
+@media (max-width: 480px) {
+  .ch-hud.is-more .ch-hud-panel > :not([data-name="more"]) { display: none; }
+  .ch-toolbar[data-dock="float"] { grid-template-columns: repeat(3, 64px); }
+}
+/* 아래 툴바(<html data-toolbar="bottom">): 화면 아래에 늘 펼쳐진 한 줄. 무대는 그 높이만큼 위로 비켜 선다(30-toolbar reserve). */
+.ch-toolbar[data-dock="bottom"] { position: fixed; left: 0; right: 0; bottom: 0; z-index: 52; justify-content: center; gap: 4px; padding: 6px 12px; border-radius: 0; box-shadow: 0 -4px 18px rgba(0, 0, 0, .3); overflow-x: auto; scrollbar-width: none; justify-content: safe center; }
+/* 넘치면 손으로 옆으로 밀어 본다. 스크롤바는 숨겨 바 높이가 바뀌지 않게(무대 크기가 흔들리지 않게) */
+.ch-toolbar[data-dock="bottom"]::-webkit-scrollbar { display: none; }
+/* 창이 좁으면 묶음째 둘째 줄로 내려 「편집」 같은 오른쪽 단추가 화면 밖으로 숨지 않게 한다(무대는 reserve가 잰 높이만큼 비켜 선다) */
+.ch-toolbar[data-dock="bottom"]:not(.is-folded) { flex-wrap: wrap; row-gap: 2px; }
+.ch-toolbar[data-dock="bottom"] .ch-tb-group { flex: none; }
+.ch-toolbar[data-dock="bottom"] .ch-tb-btn { min-width: 56px; height: 60px; font-size: 12px; }
+.ch-toolbar[data-dock="bottom"] .ch-tb-btn[data-name="clear"] { min-width: 72px; }
+.ch-toolbar[data-dock="bottom"] .ch-seg { display: flex; }
+/* 굵기 단추: 지금 굵기·색을 점으로 */
+.ch-tb-size-dot { display: grid; place-items: center; width: 24px; height: 24px; }
+.ch-tb-size-dot::before { content: ''; width: var(--w, 6px); height: var(--w, 6px); border-radius: 50%; background: var(--c, currentColor); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+/* 굵기 창: 가늘게·보통·굵게 + 세밀 조정 슬라이더 */
+.ch-pop-size { width: 340px; max-width: calc(92vw - 28px); }
+.ch-size-presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ch-size-preset { width: auto; height: 64px; display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 700; }
+.ch-size-preset::before { width: 48px; }
+.ch-size-fine { display: flex; align-items: center; gap: 10px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--ch-ui-mute); }
+.ch-size-range { flex: 1; height: 44px; margin: 0; accent-color: var(--accent); cursor: pointer; touch-action: none; }
+.ch-size-out { min-width: 2em; color: var(--ch-ui-fg); font-size: 20px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+/* 접으면 오른쪽 아래 「도구」 단추만 */
+.ch-toolbar[data-dock="bottom"].is-folded { left: auto; right: 12px; bottom: 12px; padding: 4px; border-radius: 16px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111, 0 8px 22px rgba(0, 0, 0, .35); }
+.ch-toolbar[data-dock="bottom"].is-folded > .ch-tb-group:not(.ch-tb-dock) { display: none; }
+.ch-toolbar[data-dock="bottom"].is-folded > .ch-tb-dock { padding-left: 0; border-left: 0; }
+@media print { .ch-toolbar[data-dock="bottom"] { display: none !important; } }

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko" data-deck="long-paper-demo" data-audit="off" data-live="off" data-toolbar="bottom" data-tool="pen">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>긴 종이 판서 예시</title>
+<link rel="stylesheet" href="../engine/exploragram.css">
+<script defer src="../engine/exploragram.js"></script>
+<style>
+  /* 가로 3화면 연대표: 축 하나를 길게 긋고 사건을 연도 비율 자리에 둔다 */
+  .tl { position: relative; flex: 1; margin-top: 24px; }
+  .tl::before { content: ''; position: absolute; left: 0; right: 0; top: 216px; height: 6px; border-radius: 3px; background: var(--ch-ink); }
+  .tl > div { position: absolute; top: 150px; width: 240px; margin-left: -120px; display: flex; flex-direction: column; text-align: center; }
+  .tl > div b { order: -1; }
+  .tl > div b { display: block; height: 46px; font-size: 34px; line-height: 46px; color: var(--accent); }
+  .tl > div::before { content: ''; display: block; width: 22px; height: 22px; margin: 12px auto 0; border-radius: 50%; background: var(--accent); }
+  .tl > div span { display: block; margin-top: 18px; font-size: 24px; }
+  /* 세로 풀이 공간: 문제는 위에, 아래는 줄 공책 */
+  .problem { padding: 24px 28px; border-radius: 18px; background: var(--ch-soft); font-size: 30px; }
+  .ruled { flex: 1; margin-top: 28px; background: repeating-linear-gradient(transparent 0 71px, #D5DEE8 71px 72px); }
+</style>
+</head>
+<body>
+
+<section class="slide cover" id="cover" data-title="표지">
+  <p class="kicker">예시 · 전자칠판 판서</p>
+  <h1>긴 종이에<br>판서하기</h1>
+</section>
+
+<section class="slide" id="how" data-sec="사용법" data-title="사용법">
+  <h2>이렇게 써요</h2>
+  <ul>
+    <li>긴 장에서는 위 단추줄의 ◀ ▲ ▼ ▶ 또는 손 도구로 끌어 옮겨요.</li>
+    <li>한 손가락이나 펜으로 쓰고, 두 손가락으로 끌면 옮겨요. 두 손가락을 벌리면 커지고 오므리면 작아져요.</li>
+    <li>손바닥이나 주먹으로 문지르면 지워요.</li>
+    <li>「전체」를 누르면 종이 전체가 한 화면에 보여요. 다시 누르면 보던 곳으로 돌아가요.</li>
+    <li>종이 오른쪽·아래 끝에서 손으로 더 밀었다 놓으면 한 화면 늘어나요(끝에서는 ▶·▼가 ＋로 바뀌어요).</li>
+  </ul>
+</section>
+
+<section class="slide" id="timeline" data-size="w3" data-sec="1. 연대표" data-title="조선 후기 연대표">
+  <h2>조선 후기 주요 사건 (가로 3화면)</h2>
+  <div class="tl">
+    <div style="left: 6%"><b>1592</b><span>임진왜란</span></div>
+    <div style="left: 15%"><b>1608</b><span>대동법 시행(경기)</span></div>
+    <div style="left: 26%"><b>1636</b><span>병자호란</span></div>
+    <div style="left: 40%"><b>1678</b><span>상평통보 유통</span></div>
+    <div style="left: 52%"><b>1725</b><span>영조 탕평책</span></div>
+    <div style="left: 63%"><b>1750</b><span>균역법</span></div>
+    <div style="left: 74%"><b>1776</b><span>규장각 설치</span></div>
+    <div style="left: 85%"><b>1811</b><span>홍경래의 난</span></div>
+    <div style="left: 95%"><b>1862</b><span>임술 농민 봉기</span></div>
+  </div>
+</section>
+
+<section class="slide" id="solve" data-size="h3" data-sec="2. 풀이" data-title="긴 풀이">
+  <h2>문제 풀이 (세로 3화면)</h2>
+  <div class="problem">$x^2 - 5x + 6 = 0$ 의 두 근을 $\alpha, \beta$ 라 할 때, $\alpha^3 + \beta^3$ 의 값을 구하시오.</div>
+  <div class="ruled"></div>
+</section>
+
+<section class="slide" id="free" data-sec="3. 보통 장" data-title="보통 장">
+  <h2>보통 장도 늘어나요</h2>
+  <p>손 도구로 위로 밀었다 놓으면 아래로 한 화면 늘어나요. 두 손가락으로 확대하거나 오른쪽 끝에서 밀어 옆으로도 늘릴 수 있어요.</p>
+</section>
+
+</body>
+</html>
