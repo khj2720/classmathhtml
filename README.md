@@ -13,7 +13,7 @@ https://github.com/khj2720/classmathhtml 지침대로 이 자료를 칠판용 �
 주소를 못 읽는 AI에는 [`guide/plain-guide.md`](guide/plain-guide.md) 파일을 받아 자료와 함께 올린다. 받은 HTML은 더블클릭해서 바로 쓴다.
 인터넷 없는 교실에서 쓰려면 `칠판용\칠판용으로 만들기.bat`에 끌어다 놓아 엔진을 파일 안에 넣는다.
 
-**변환기 프로그램(exe) 받기**: [Releases](https://github.com/khj2720/classmathhtml/releases/latest)에서 `수업HTML변환기.exe`.
+**변환기 프로그램(exe) 받기**: [Releases](https://github.com/khj2720/classmathhtml/releases/latest)에서 `ClassMathHTML.exe`(수업HTML변환기)를 받아 실행한다. 윈도가 '알 수 없는 게시자' 경고를 띄우면 「추가 정보 → 실행」.
 
 수업 자료(PPT·PDF·한글·학습지 그림)를 **전자칠판 판서용 수학 수업 HTML 한 파일**로 바꾼다.
 원본의 글·수식·표·그림·빈칸을 그대로 옮기되, 캡처해 붙인 글·수식은 그림이 아니라 **깔끔하게 다시 타이핑**한다.
