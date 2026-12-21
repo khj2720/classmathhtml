@@ -16,3 +16,11 @@ docs/print/*.html
 # 만든 exe와 파이썬 캐시
 dist/
 __pycache__/
+
+# 수업 도구(tools/·lessons/): 수업 자료는 비공개 저장소를 lessons/에 clone해서 쓴다
+lessons/
+backup/
+work/
+template/
+tools/.venv/
+*.Zone.Identifier

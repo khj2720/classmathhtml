@@ -32,8 +32,8 @@ const openMore = () => { const hud = document.querySelector('.ch-hud'); I().Tool
 const sw = (k) => document.querySelector(`.ch-pop input[data-key="${k}"]`);
 const clean = (text) => text.replace(/\u2060/g, '');
 
-test('기본 설정: 기능은 모두 켜져 있고, 그 밖에는 손등 지우기만 켜져 있다', () => {
-  eq(I().Settings.values, { ink: true, board: true, motionOff: false, timerSound: true, printInk: false, palmErase: true, palmSize: 0 });
+test('기본 설정: 기능은 모두 켜져 있고, 그 밖에는 꺼져 있다(손등 지우기도 2.10부터 꺼짐)', () => {
+  eq(I().Settings.values, { ink: true, board: true, motionOff: false, timerSound: true, printInk: false, palmErase: false, palmSize: 0 });
 });
 test('⚙ 설정 버튼과 이름이 있는 스위치 여섯 개(기능 둘, 화면과 소리 둘, 판서 둘)', () => {
   btn('gear').click();
@@ -41,7 +41,7 @@ test('⚙ 설정 버튼과 이름이 있는 스위치 여섯 개(기능 둘, 화
   eq([...document.querySelectorAll('.ch-pop .ch-set-group h4')].map((x) => x.textContent), ['기능 켜고 끄기', '화면과 소리', '판서']);
   for (const input of document.querySelectorAll('.ch-pop .ch-switch input')) {
     assert(input.closest('label').textContent.trim(), 'accessible label');
-    eq(input.checked, ['ink', 'board', 'timerSound', 'palmErase'].includes(input.dataset.key), input.dataset.key);
+    eq(input.checked, ['ink', 'board', 'timerSound'].includes(input.dataset.key), input.dataset.key);
   }
 });
 test('움직임 끄기는 바로 적용되고 저장된다', async () => {
@@ -57,13 +57,13 @@ test('움직임 끄기면 단계·슬라이드 전환 시간이 0', () => {
 });
 test('손등 지우기 스위치는 판서층에 전달', async () => {
   sw('palmErase').click();
-  eq(I().Ink.palmErase, false);
-  await wait(100);
-  eq((await I().Store.get('settings')).palmErase, false);
-  sw('palmErase').click();
   eq(I().Ink.palmErase, true);
   await wait(100);
   eq((await I().Store.get('settings')).palmErase, true);
+  sw('palmErase').click();
+  eq(I().Ink.palmErase, false);
+  await wait(100);
+  eq((await I().Store.get('settings')).palmErase, false);
 });
 test('인쇄에 판서 포함 설정도 저장된다', async () => {
   sw('printInk').click();
@@ -71,11 +71,11 @@ test('인쇄에 판서 포함 설정도 저장된다', async () => {
   eq((await I().Store.get('settings')).printInk, true);
 });
 test('설정 재초기화는 저장값을 적용하고 버튼을 중복 생성하지 않는다', async () => {
-  I().Settings.values = { ink: true, board: true, motionOff: false, timerSound: true, printInk: false, palmErase: false, palmSize: 0 };
+  I().Settings.values = { ink: true, board: true, motionOff: false, timerSound: true, printInk: false, palmErase: true, palmSize: 0 };
   I().Settings.apply();
   await I().Settings.init();
-  eq(I().Settings.values, { ink: true, board: true, motionOff: true, timerSound: true, printInk: true, palmErase: true, palmSize: 0 });
-  eq(I().Ink.palmErase, true);
+  eq(I().Settings.values, { ink: true, board: true, motionOff: true, timerSound: true, printInk: true, palmErase: false, palmSize: 0 });
+  eq(I().Ink.palmErase, false);
   assert(document.documentElement.classList.contains('ch-motion-off'), 'restored');
   eq(document.querySelectorAll('.ch-toolbar [data-name="gear"]').length, 1);
 });

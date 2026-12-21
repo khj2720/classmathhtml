@@ -45,6 +45,7 @@ const Panels = {
   HELP: [
     ['→ · ↓ · Space · PageDown · Enter', '다음 (단계 → 다음 장)'],
     ['← · ↑ · PageUp · Backspace', '이전'],
+    ['PPT 리모컨', '다음·이전 단추로 넘기기, 쇼 시작(F5)은 전체 화면'],
     ['Home · End', '처음 · 끝'],
     ['숫자 + Enter', '그 쪽으로 이동'],
     ['T', '목차'],

@@ -49,7 +49,7 @@ test('색 팝오버: 색을 고르면 펜 색이 바뀌고 닫힌다', () => {
 test('굵기 선택', () => {
   btn('style').click();
   document.querySelectorAll('.ch-pop .ch-width')[2].click();
-  eq(I().Tools.penWidth, 12);
+  eq(I().Tools.penWidth, 8);
 });
 test('형광펜일 때는 형광펜 색 4개', () => {
   btn('hl').click();
@@ -151,7 +151,7 @@ test('툴바 설정은 저장된다', async () => {
   const saved = await I().Store.get('toolbar');
   assert(saved.float && typeof saved.float.x === 'number', '떠 있는 단추 자리');
   eq(saved.penColor, '#D7263D');
-  eq(saved.penWidth, 12);
+  eq(saved.penWidth, 8);
 });
 
 test('툴바·팝오버·손잡이의 Enter·Space는 장을 넘기지 않고 기본 클릭을 허용한다', () => {

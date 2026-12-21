@@ -2,8 +2,8 @@
 const PEN_COLORS = ['#1F2328', '#D7263D', '#1F6FD1', '#2E9E6A', '#E8701A'];
 const PEN_WHITE = '#FFFFFF';
 const HL_COLORS = ['#FFE45C', '#B6F09C', '#FFB3D1', '#9FD8FF'];
-const PEN_WIDTHS = [3, 6, 12];
-const HL_WIDTH = 24;
+const PEN_WIDTHS = [2, 4, 8];   // 가늘게·보통·굵게(전자칠판에서는 가는 선을 주로 쓴다)
+const HL_WIDTH = 18;
 // 굵기 슬라이더(아래 툴바)로 고를 수 있는 범위. 저장된 판서는 80까지 받는다(21-ink-model).
 const PEN_RANGE = [1, 40];
 const HL_RANGE = [8, 60];
@@ -93,7 +93,7 @@ const Ink = {
   },
 
   resize() {
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = INK_DPR();
     this.live.width = Math.max(1, Math.round(window.innerWidth * dpr));
     this.live.height = Math.max(1, Math.round(window.innerHeight * dpr));
     // 판서층은 무대(화면) 크기 그대로다. 긴 종이·확대 중에는 화면 밀도를 낮춰(16-paper) 다시 그리는 양을 줄인다.
@@ -115,6 +115,7 @@ const Ink = {
 
   // 캔버스 전체를 비운다(보기 변환과 상관없이)
   wipe(name) {
+    if (name === 'laser') this.cv.laser.classList.add('is-empty');   // 빈 레이저층은 숨겨 합성하지 않는다
     const c = this.ctx[name];
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.cv[name].width, this.cv[name].height);
@@ -220,6 +221,13 @@ const Ink = {
     return this.palmErase && e.pointerType === 'touch' && Math.max(e.width || 0, e.height || 0) >= (this.palmSize || PALM_DEFAULT);
   },
 
+  // 손등 지우개가 꺼져 있을 때, 손가락보다 훨씬 넓게 닿은 터치(옷자락·손바닥)는 무시한다.
+  // 닿은 크기를 알려 주지 않는 칠판은 늘 1×1이라 걸리지 않는다.
+  isBroad(e) {
+    return !this.palmErase && Tools.current !== 'hand' && e.pointerType === 'touch'
+      && Math.max(e.width || 0, e.height || 0) >= Math.max(36, (this.palmSize || PALM_DEFAULT) * 2);
+  },
+
   toolFor(e) {
     if (Tools.current === 'hand') return null;
     if (e.pointerType === 'pen' && (e.buttons & 32)) return 'eraser';   // 펜 뒤쪽 지우개
@@ -266,6 +274,16 @@ const Ink = {
 
   down(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (this.isBroad(e)) {                                // 옷자락·손바닥처럼 넓게 닿은 터치: 판서도 지우개도 하지 않는다
+      e.preventDefault();
+      e.stopPropagation();
+      this.noClickUntil = performance.now() + 600;
+      return;
+    }
+    if (this.gesture && e.pointerType === 'touch' && e.isPrimary && this.gesture.ptype === 'touch' && e.pointerId !== this.gesture.id) {
+      // 앞 터치의 「뗌」 신호를 칠판이 빠뜨렸다: 그 획(지우개)을 끝내고 새 손가락으로 시작한다
+      this.up({ pointerId: this.gesture.id, pointerType: 'touch', stopPropagation() {}, preventDefault() {} });
+    }
     if (this.gesture) {
       if (e.pointerId !== this.gesture.id) {              // 두 번째 손가락·손바닥은 무시
         e.preventDefault();
@@ -294,7 +312,7 @@ const Ink = {
     const rect = Stage.deck.getBoundingClientRect();
     const view = Object.assign({}, Paper.view);   // 획 하나 동안 보기도 그대로다(옮기기·확대는 획을 끝내거나 취소한 뒤)
     const [x, y] = this.at(rect, e, view);
-    this.gesture = { id: e.pointerId, tool, rect, view, t0: performance.now(), x0: x, y0: y, started: false, stroke: null, removed: [], page: this.page, doc: Session.doc };
+    this.gesture = { id: e.pointerId, ptype: e.pointerType, tool, rect, view, t0: performance.now(), x0: x, y0: y, started: false, stroke: null, removed: [], page: this.page, doc: Session.doc };
     // 누를 수 있는 요소 위면 끌 때까지 기다린다. 쓰는 중이면 바로 판서.
     if (writing || !(target && target.closest(TAPPABLE))) this.begin(e);
   },
@@ -312,7 +330,7 @@ const Ink = {
       // 종이 좌표 → 화면 실제 픽셀: 그리는 동안 무대·보기가 움직이지 않으니 시작할 때 한 번 잰다
       const r = g.rect;
       const v = g.view;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = INK_DPR();
       const s = r.width / STAGE_W;
       const k = s * v.z * dpr;
       g.live = true;
@@ -462,6 +480,7 @@ const Ink = {
     const c = this.ctx.laser;
     const z = Paper.view.z;
     this.wipe('laser');
+    this.cv.laser.classList.remove('is-empty');
     c.save();
     c.lineWidth = 1.5 / z;
     c.setLineDash([4 / z, 4 / z]);
@@ -483,6 +502,7 @@ const Ink = {
       this.laser = this.laser.filter((pt) => now - pt.t < 1000);
       const c = this.ctx.laser;
       this.wipe('laser');
+      if (this.laser.length || this.laserHead) this.cv.laser.classList.remove('is-empty');
       c.lineCap = 'round';
       c.lineJoin = 'round';
       c.lineWidth = 6;
@@ -512,7 +532,17 @@ const Ink = {
     this.laserRAF = requestAnimationFrame(tick);
   },
 
+  // 칠판이 「뗌」 신호를 빠뜨려 지우개가 끝나지 않은 채 남았으면, 버리지 말고 지금 끝내 기록에 넣는다.
+  // (취소하면 지운 획이 조용히 돌아오고, 이어 부른 되돌리기가 앞 획 하나를 더 지운다)
+  settle() {
+    const g = this.gesture;
+    if (g && g.started && !g.range && g.tool === 'eraser') {   // 미완성 펜 흔적은 예전처럼 버린다
+      this.up({ pointerId: g.id, pointerType: g.ptype || 'touch', stopPropagation() {}, preventDefault() {} });
+    }
+  },
+
   undo() {
+    this.settle();
     this.cancelGesture();
     const p = this.page;
     const changed = !!p && InkModel.undo(Session.hist, p);
@@ -524,6 +554,7 @@ const Ink = {
   },
 
   clear() {
+    this.settle();
     this.cancelGesture();
     const p = this.page;
     const changed = !!p && InkModel.clear(Session.hist, p);

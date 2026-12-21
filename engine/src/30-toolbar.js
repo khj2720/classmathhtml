@@ -83,8 +83,12 @@ const Toolbar = {
       if (p && [p.x, p.y].every((v) => typeof v === 'number' && v >= 0 && v <= 1)) this.prefs.hud = { x: p.x, y: p.y };
       if (PEN_COLORS.includes(saved.penColor)) Tools.penColor = saved.penColor;
       const inRange = (v, [lo, hi]) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-      if (inRange(saved.penWidth, PEN_RANGE)) Tools.penWidth = Math.round(saved.penWidth);   // 굵기 슬라이더로 고른 값도 받는다
-      if (inRange(saved.hlWidth, HL_RANGE)) Tools.hlWidth = Math.round(saved.hlWidth);
+      // 2.10에서 기본 굵기를 가늘게 바꿨다: 예전 단추 굵기(3·6·12, 형광 16·24·40)로 저장된 값은 새 단추 굵기로 한 번 옮긴다
+      const old = saved.wv !== 2;
+      const penOld = { 3: 2, 6: 4, 12: 8 };
+      const hlOld = { 16: 12, 24: 18, 40: 30 };
+      if (inRange(saved.penWidth, PEN_RANGE)) Tools.penWidth = old && penOld[saved.penWidth] ? penOld[saved.penWidth] : Math.round(saved.penWidth);   // 굵기 슬라이더로 고른 값도 받는다
+      if (inRange(saved.hlWidth, HL_RANGE)) Tools.hlWidth = old && hlOld[saved.hlWidth] ? hlOld[saved.hlWidth] : Math.round(saved.hlWidth);
       if (HL_COLORS.includes(saved.hlColor)) Tools.hlColor = saved.hlColor;
       this.prefs.folded = saved.folded === true;             // 아래 툴바를 접어 두었나
       this.prefs.paperFolded = saved.paperFolded === true;   // 위 확대·이동 바를 접어 두었나(16-paper)
@@ -218,7 +222,7 @@ const Toolbar = {
   // 굵기 창: 펜이면 가늘게·보통·굵게(3·6·12)와 1~40 슬라이더, 형광펜을 들었으면 16·24·40과 8~60 슬라이더
   sizePanel() {
     const hl = Tools.current === 'hl';
-    const presets = hl ? [16, HL_WIDTH, 40] : PEN_WIDTHS;
+    const presets = hl ? [12, HL_WIDTH, 30] : PEN_WIDTHS;
     const [lo, hi] = hl ? HL_RANGE : PEN_RANGE;
     const setW = (v, save) => {
       if (hl) Tools.hlWidth = v;
@@ -541,7 +545,7 @@ const Toolbar = {
   },
 
   savePrefs() {
-    Store.set('toolbar', { float: this.prefs.hud, penColor: Tools.penColor, penWidth: Tools.penWidth, hlWidth: Tools.hlWidth, hlColor: Tools.hlColor, folded: !!this.prefs.folded, paperFolded: !!this.prefs.paperFolded });
+    Store.set('toolbar', { wv: 2, float: this.prefs.hud, penColor: Tools.penColor, penWidth: Tools.penWidth, hlWidth: Tools.hlWidth, hlColor: Tools.hlColor, folded: !!this.prefs.folded, paperFolded: !!this.prefs.paperFolded });
   },
 
   onKey(e) {

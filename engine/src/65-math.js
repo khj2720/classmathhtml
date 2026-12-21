@@ -86,7 +86,7 @@ const MathTex = {
     while ((m = MATH_RE.exec(text))) {
       if (m.index > last) frag.append(text.slice(last, m.index).replace(/\\\$/g, '$'));
       const display = m[1] != null || m[2] != null;
-      const tex = (m[1] ?? m[2] ?? m[3] ?? m[4]).replace(/\\\$/g, '\\$');
+      const tex = [m[1], m[2], m[3], m[4]].find((v) => v !== undefined).replace(/\\\$/g, '\\$');
       const span = h('span', { class: `ch-math${display ? ' is-display' : ''}`, 'data-tex': tex, text: tex });
       this.spans.push(span);
       made.push(span);

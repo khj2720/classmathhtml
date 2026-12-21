@@ -1,0 +1,13 @@
+{
+  "name": "classhtml-tools",
+  "private": true,
+  "type": "module",
+  "description": "수업 HTML 칠판용 내보내기·검증 (Playwright)",
+  "scripts": {
+    "board": "node board.mjs",
+    "verify": "node verify.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}

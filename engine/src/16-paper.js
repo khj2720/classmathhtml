@@ -346,6 +346,9 @@ const Paper = {
     this.unblock();
     if (!this.onDeck(e) || !this.el || document.documentElement.classList.contains('ch-editing')) return;
     if (e.pointerType === 'touch') {
+      // 새 첫 손가락(isPrimary)이면 앞서 닿았던 점은 모두 떨어진 것이다. 칠판이 손바닥의 「뗌」 신호를 빠뜨려
+      // 남은 점 때문에 손바닥 지우개가 끝나지 않고 다음 손가락까지 지우개가 되는 것을 막는다.
+      if (e.isPrimary && this.touches.size) this.resetTouches();
       this.touches.set(e.pointerId, this.stagePt(e));
       // 세 점 이상 한꺼번에 닿으면 손바닥·주먹: 지우개(전자칠판이 넓은 접촉을 여러 점으로 알릴 때)
       if (this.rub) { this.rub.ids.add(e.pointerId); this.stop(e); this.rubAt(); return; }
@@ -370,6 +373,13 @@ const Paper = {
       if (!free && (!this.canGrow() || e.target.closest(PULL_SKIP))) return;
       this.pan = { id: e.pointerId, s0: this.stagePt(e), v0: Object.assign({}, this.view), on: false, vertical: !free };
     }
+  },
+
+  resetTouches() {
+    if (this.rub) this.endRub();
+    if (this.pinch) this.endGesture(true);
+    this.touches.clear();
+    this.swallow.clear();
   },
 
   canRub() {
@@ -414,6 +424,7 @@ const Paper = {
   rubRing(x, y, R) {
     Ink.wipe('laser');
     const c = Ink.ctx.laser;
+    Ink.cv.laser.classList.remove('is-empty');
     c.save();
     c.lineWidth = 2 / this.view.z;
     c.setLineDash([6 / this.view.z, 6 / this.view.z]);

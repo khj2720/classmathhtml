@@ -73,12 +73,33 @@
 .ch-toolbar[data-dock="bottom"] { position: fixed; left: 0; right: 0; bottom: 0; z-index: 52; justify-content: center; gap: 4px; padding: 6px 12px; border-radius: 0; box-shadow: 0 -4px 18px rgba(0, 0, 0, .3); overflow-x: auto; scrollbar-width: none; justify-content: safe center; }
 /* 넘치면 손으로 옆으로 밀어 본다. 스크롤바는 숨겨 바 높이가 바뀌지 않게(무대 크기가 흔들리지 않게) */
 .ch-toolbar[data-dock="bottom"]::-webkit-scrollbar { display: none; }
-/* 창이 좁으면 묶음째 둘째 줄로 내려 「편집」 같은 오른쪽 단추가 화면 밖으로 숨지 않게 한다(무대는 reserve가 잰 높이만큼 비켜 선다) */
-.ch-toolbar[data-dock="bottom"]:not(.is-folded) { flex-wrap: wrap; row-gap: 2px; }
+/* 두 줄로 접히면 무대가 크게 줄어든다: 늘 한 줄로 두고, 좁은 화면에서는 단추를 좁힌다(아래 @media) */
+.ch-toolbar[data-dock="bottom"]:not(.is-folded) { flex-wrap: nowrap; }
+
 .ch-toolbar[data-dock="bottom"] .ch-tb-group { flex: none; }
 .ch-toolbar[data-dock="bottom"] .ch-tb-btn { min-width: 56px; height: 60px; font-size: 12px; }
 .ch-toolbar[data-dock="bottom"] .ch-tb-btn[data-name="clear"] { min-width: 72px; }
 .ch-toolbar[data-dock="bottom"] .ch-seg { display: flex; }
+/* 전자칠판(배율 때문에 화면 폭이 1280~1500px로 잡히는 경우): 단추를 좁혀 늘 한 줄로 */
+@media (max-width: 1500px) {
+  .ch-toolbar[data-dock="bottom"] { gap: 2px; padding: 4px 6px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-group { gap: 1px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-group + .ch-tb-group { padding-left: 3px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn { min-width: 50px; height: 54px; padding: 4px 3px 3px; font-size: 11px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn[data-name="clear"] { min-width: 62px; }
+}
+@media (max-width: 1150px) {
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn { min-width: 44px; height: 50px; letter-spacing: -.3px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn[data-name="clear"] { min-width: 54px; }
+  .ch-toolbar[data-dock="bottom"] .ch-icon { width: 22px; height: 22px; }
+}
+/* 4K 칠판이 화면을 960px 남짓으로 알릴 때: 단추를 더 좁혀 한 줄 안에 모두 들어가게 */
+@media (max-width: 1000px) {
+  .ch-toolbar[data-dock="bottom"] { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-group { gap: 1px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn { min-width: 40px; padding-left: 3px; padding-right: 3px; font-size: 10px; letter-spacing: -.5px; }
+  .ch-toolbar[data-dock="bottom"] .ch-tb-btn[data-name="clear"] { min-width: 48px; }
+}
 /* 굵기 단추: 지금 굵기·색을 점으로 */
 .ch-tb-size-dot { display: grid; place-items: center; width: 24px; height: 24px; }
 .ch-tb-size-dot::before { content: ''; width: var(--w, 6px); height: var(--w, 6px); border-radius: 50%; background: var(--c, currentColor); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }

@@ -1,0 +1,17 @@
+/* 편집 더하기: 도형 메뉴, 글자 서식 띠, 장 목록 */
+.ch-ed-pop { position: fixed; z-index: 9200; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: var(--ch-ui); border: 1px solid #3A3E47; border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .35); }
+.ch-ed-pop[hidden], .ch-ed-fmt[hidden], .ch-ed-slides[hidden] { display: none; }
+.ch-ed-pop button { text-align: left; }
+.ch-ed-fmt { position: fixed; z-index: 9150; display: flex; align-items: center; gap: 4px; padding: 5px; background: var(--ch-ui); border: 1px solid #3A3E47; border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+.ch-ed-fmt button { min-width: 34px; height: 34px; padding: 0 8px; }
+.ch-ed-fmt input[type="color"] { width: 34px; height: 34px; padding: 2px; }
+.ch-ed-slides { position: fixed; z-index: 9100; top: 52px; left: 0; bottom: 0; width: 260px; overflow: auto; padding: 12px 12px 24px; background: var(--ch-ui); border-right: 1px solid #2E323A; }
+.ch-ed-slides-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.ch-ed-slide-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 3px; }
+.ch-ed-slide-list li { display: flex; gap: 3px; align-items: center; }
+.ch-ed-slide-list li.is-cur .ch-ed-slide-go { background: #2563EB; border-color: #2563EB; color: #fff; }
+.ch-ed-slide-go { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; font-size: 13px; }
+.ch-ed-slide-acts button { width: 30px; padding: 6px 0; }
+.ch-ed-slide-props { padding-top: 10px; border-top: 1px solid #2E323A; }
+.ch-ed-plus .ch-ed-actions button { font-size: 13px; padding: 5px 9px; }
+html.ch-editing.ch-ed-slides-on { --ch-reserve-left: 260px !important; }

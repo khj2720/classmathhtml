@@ -296,6 +296,52 @@ const PptFill = {
     before.before(style, s);
   },
 
+  // 칠판용: 수식을 미리 그려 넣고 수식 프로그램(KaTeX 스크립트, 약 270KB)을 뺀다.
+  // 칠판에서 열 때 수식을 새로 그리지 않아 가볍다. 대신 이 파일에서는 수식을 고칠 수 없다(원본 파일에서 고쳐 다시 내보낸다).
+  boardHtml() {
+    if (!window.katex) throw new Error('수식 프로그램이 아직 준비되지 않았어요. 잠시 뒤 다시 눌러 주세요');
+    const doc = this.buildDoc();
+    let n = 0;
+    for (const node of MathTex.textNodes(doc.body)) {
+      const text = node.nodeValue;
+      const frag = doc.createDocumentFragment();
+      let last = 0;
+      let m;
+      MATH_RE.lastIndex = 0;
+      while ((m = MATH_RE.exec(text))) {
+        if (m.index > last) frag.append(text.slice(last, m.index).replace(/\\\$/g, '$'));
+        const display = m[1] != null || m[2] != null;
+        const tex = [m[1], m[2], m[3], m[4]].find((v) => v !== undefined).replace(/\\\$/g, '\\$');
+        const span = doc.createElement('span');
+        span.className = `ch-math${display ? ' is-display' : ''}`;
+        span.dataset.tex = tex;
+        try {
+          const html = window.katex.renderToString(tex, { displayMode: display, throwOnError: false, output: 'html' });
+          span.append(...new DOMParser().parseFromString(html, 'text/html').body.childNodes);
+        } catch (err) { span.classList.add('ch-math-raw'); span.textContent = tex; }
+        frag.append(span);
+        last = MATH_RE.lastIndex;
+        n++;
+      }
+      if (!last) continue;
+      if (last < text.length) frag.append(text.slice(last).replace(/\\\$/g, '$'));
+      node.replaceWith(frag);
+    }
+    // 글꼴(style)은 남기고 KaTeX 프로그램(script)만 뺀다. 속성 이름을 나눠 쓴 까닭: bundle.py는 결과에 이 글자가 있으면 수식이 있다고 본다
+    const katexAttr = ['data', 'katex'].join('-');
+    for (const el of qsa(`script[${katexAttr}]`, doc)) el.remove();
+    doc.documentElement.dataset.board = '1';
+    return { html: this.serialize(doc), n };
+  },
+
+  saveBoard() {
+    try {
+      const { html, n } = this.boardHtml();
+      saveText(this.fileName('-칠판용'), html, 'text/html;charset=utf-8');
+      this.notify(`칠판용 파일을 저장했어요(수식 ${n}개를 미리 그림). 수식을 고칠 때는 원본 파일에서 고친 뒤 다시 내보내 주세요.`);
+    } catch (err) { this.notify(err.message, true); }
+  },
+
   async saveOffline() {
     try {
       saveText(this.fileName('-오프라인'), await this.offlineHtml(), 'text/html;charset=utf-8');
@@ -313,6 +359,7 @@ const PptFill = {
       this.imgs.length ? Toolbar.menuItem('원본 PPT에서 그림 채우기', () => pptFile.click()) : null,
       Toolbar.menuItem('그림 넣어 저장', () => { Toolbar.closePop(); this.save(); }),
       Toolbar.menuItem('오프라인용 저장', () => { Toolbar.closePop(); this.saveOffline(); }),
+      document.documentElement.dataset.board === '1' ? null : Toolbar.menuItem('칠판용 저장 (수식을 미리 그려 가볍게)', () => { Toolbar.closePop(); this.saveBoard(); }),
       pptFile);
   },
 };

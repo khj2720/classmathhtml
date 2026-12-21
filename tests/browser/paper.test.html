@@ -237,6 +237,7 @@ test('손바닥·주먹이 세 점 이상으로 닿아 문지르면 지우고, �
   strokeAt([[300, 500], [400, 510], [500, 520]]);
   strokeAt([[1000, 100], [1100, 110]]);
   const n = Ink.page.length;
+  Ink.palmErase = true;   // 2.10부터 기본은 꺼짐(설정에서 켠다)
   touch('pointerdown', 11, 300, 280);
   touch('pointerdown', 12, 340, 300);
   touch('pointerdown', 13, 320, 330);
@@ -249,6 +250,7 @@ test('손바닥·주먹이 세 점 이상으로 닿아 문지르면 지우고, �
   Ink.undo();
   eq(Ink.page.length, n, 'undo restores both');
   Ink.undo(); Ink.undo(); Ink.undo();
+  Ink.palmErase = false;
   Tools.set('hand');
 });
 test('손 도구로 끌면 종이가 옮겨지고 장은 넘어가지 않는다', () => {

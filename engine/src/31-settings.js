@@ -2,7 +2,7 @@
 // 기능 스위치(판서·칠판)는 엔진이 늘 넣어 두는 기능을 이 기기에서 켜고 끈다.
 // 저장소 키가 수업과 상관없으므로 한 번 끄면 이 기기에서 여는 다른 수업 파일에서도 꺼져 있다. 편집 기능은 스위치가 없다.
 const Settings = {
-  values: { ink: true, board: true, motionOff: false, timerSound: true, printInk: false, palmErase: true, palmSize: 0 },
+  values: { ink: true, board: true, motionOff: LITE, timerSound: true, printInk: false, palmErase: false, palmSize: 0 },
   button: null,
   extras: [],   // 다른 모듈이 설정 창 아래에 붙이는 묶음(그림 채우기·저장 등)
   ITEMS: {

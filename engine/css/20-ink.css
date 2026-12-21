@@ -4,6 +4,9 @@
 .ch-ink-pen, .ch-ink-laser { z-index: 30; }
 .ch-ink-hl { z-index: 29; opacity: .45; mix-blend-mode: multiply; }
 .ch-dark-page .ch-ink-hl { opacity: .55; mix-blend-mode: screen; }
+/* 가벼운 모드(안드로이드 칠판): 형광펜을 섞기(multiply) 없이 반투명으로만 겹친다. 섞기는 판서할 때마다 화면 전체를 다시 합성하게 한다 */
+html.ch-lite .ch-ink-hl, html.ch-lite .ch-dark-page .ch-ink-hl { mix-blend-mode: normal; opacity: .35; }
+.ch-ink-laser.is-empty { visibility: hidden; }
 body:not([data-tool="hand"]) .ch-deck { cursor: crosshair; user-select: none; -webkit-user-select: none; }
 body[data-tool="eraser"] .ch-deck { cursor: cell; }
 /* 판서 도구일 때 슬라이더 위를 지나가는 획이 값을 바꾸지 않게: 손잡이를 잡는 것은 24-ink가 맡는다 */

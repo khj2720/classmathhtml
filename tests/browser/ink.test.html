@@ -228,12 +228,12 @@ test('펜을 든 채로는 링크·그림의 끌어 놓기가 시작되지 않�
   eq(fire('lnk'), false);
   Tools.set('pen');
 });
-test('형광펜은 폭 24, 종류 hl', () => {
+test('형광펜은 폭 18, 종류 hl', () => {
   I().Tools.set('hl');
   drag(null, [100, 500], [400, 500]);
   const s = page()[page().length - 1];
   eq(s.t, 'hl');
-  eq(s.w, 24);
+  eq(s.w, 18);
 });
 test('지우개로 문지르면 지워지고 되돌리기로 한 번에 복구', () => {
   const { Tools, Ink } = I();

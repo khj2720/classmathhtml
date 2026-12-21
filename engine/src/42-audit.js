@@ -27,7 +27,7 @@ const Audit = {
   // 처음 여는 파일(고쳐서 다시 받은 파일 포함)을 한 번 점검하고, 고칠 곳이 있으면 툴바에 「점검 N」 단추를 띄운다.
   // 채팅 AI는 화면을 보지 못해 넘친 장을 그대로 내놓는다. 선생님이 수업 전에 알아야 고쳐 달라고 할 수 있다.
   schedule() {
-    if (document.documentElement.dataset.audit === 'off') return;
+    if (LITE || document.documentElement.dataset.audit === 'off') return;   // 칠판에서는 자동 점검을 돌리지 않는다(설정에서 직접 열 수는 있다)
     const idle = window.requestIdleCallback || ((fn) => setTimeout(fn, 300));
     setTimeout(() => idle(() => this.firstCheck()), 1500);
   },

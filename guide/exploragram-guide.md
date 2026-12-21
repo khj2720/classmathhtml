@@ -4,7 +4,7 @@
 > **AI에게**: 이 파일 하나가 Exploragram 지침 전체다. 선생님이 수업 PPT를 주면 이 지침대로 수업용 HTML을 만든다.
 > **반드시**: `<head>`에 아래 엔진 css·js 두 줄을 넣는다(지금 환경에서 안 열려도 그대로 둔다). 넘기기·툴바를 직접 짜지 않고, PPT 장을 통째로 그림으로 넣지 않는다(1절 기준 8·9).
 > 본문의 `references/…`는 이 파일의 해당 절을, `scripts/…`는 저장소 https://github.com/khj2720/classmathhtml 의 `skills/exploragram/scripts/`를 가리킨다.
-> 엔진: `https://cdn.jsdelivr.net/gh/khj2720/classmathhtml@1/engine/exploragram.css`·`.js` (v2.9.0)
+> 엔진: `https://cdn.jsdelivr.net/gh/khj2720/classmathhtml@2/engine/exploragram.css`·`.js` (v2.10.0)
 > 레퍼런스 완성본(`references/examples/`): https://cdn.jsdelivr.net/gh/khj2720/classmathhtml@1/skills/exploragram/references/examples/mid-linear.html
 
 ## 차례
@@ -19,13 +19,6 @@
 ---
 
 ## 1. 절차와 기준
-
----
-name: exploragram
-description: 수업 PPT·PDF·학습지로 전자칠판 수업용 HTML을 만든다. 핵심 개념마다 학생이 값을 바꾸면 그림, 수치, 그래프가 계산되어 함께 움직이는 '익스플로라그램(Exploragram)'을 넣고, 판서·넘기기·반별 저장은 엔진이 맡는다. 선생님이 PPT를 주며 HTML이나 웹 수업 자료로 바꿔 달라고 할 때 쓴다.
----
-
-## Exploragram 수업 만들기
 
 PPT를 HTML로 옮기는 일이 아니다. PPT로는 못 하는 수업을 만든다. 중심은 **익스플로라그램**(Exploragram: explore + diagram, explorable explanation에서 온 말)이다. 학생이나 교사가 값을 바꾸거나 고르면 그림과 수치·식·그래프가 함께 계산되어 바뀐다. 그림은 끝값으로 건너뛰지 않고 이어서 움직인다.
 

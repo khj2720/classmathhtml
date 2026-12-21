@@ -39,11 +39,11 @@ test('하단바에는 「굵기」 단추 하나: 누르면 가늘게·보통·�
   assert(pop(), 'popover open');
   eq(pop().querySelectorAll('.ch-size-preset').length, 3);
   const r = pop().querySelector('.ch-size-range');
-  eq([r.min, r.max, r.value], ['1', '40', '6']);
+  eq([r.min, r.max, r.value], ['1', '40', '4']);
   eq(pop().querySelectorAll('.ch-size-preset')[1].getAttribute('aria-pressed'), 'true');
   pop().querySelectorAll('.ch-size-preset')[2].click();
-  eq(Tools.penWidth, 12);
-  eq(r.value, '12');
+  eq(Tools.penWidth, 8);
+  eq(r.value, '8');
   slide(r, 9);
   eq(Tools.penWidth, 9);
   eq(pop().querySelector('.ch-size-out').textContent, '9');
@@ -63,7 +63,7 @@ test('형광펜을 들고 「굵기」를 누르면 형광펜 굵기(8~60)', asy
   b('size').click();
   await wait(20);
   const r = pop().querySelector('.ch-size-range');
-  eq([r.min, r.max, r.value], ['8', '60', '24']);
+  eq([r.min, r.max, r.value], ['8', '60', '18']);
   slide(r, 40);
   eq(Tools.hlWidth, 40);
   eq(Tools.current, 'hl');
@@ -72,7 +72,7 @@ test('형광펜을 들고 「굵기」를 누르면 형광펜 굵기(8~60)', asy
   drag(null, [200, 300], [400, 320]);
   eq(Ink.page[Ink.page.length - 1].w, 40);
   Ink.undo();
-  Tools.hlWidth = 24;
+  Tools.hlWidth = 18;
   Tools.penWidth = 6;
   Tools.set('hand');
 });

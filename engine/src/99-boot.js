@@ -3,6 +3,7 @@ let readyResolve;
 Exploragram.ready = new Promise((resolve) => { readyResolve = resolve; });
 
 async function start() {
+  await EditPlus.restore();   // 장 관리로 다시 연 경우: 맡겨 둔 문서로 바꾼다(편집 번호를 붙이기 전)
   Editor.tag();       // 원본 보관 전: 화면과 원본에 같은 편집 번호를 붙인다
   Source.capture();   // 엔진이 DOM을 바꾸기 전의 원본(저장할 때 쓴다)
   Stage.init();
@@ -29,6 +30,7 @@ async function start() {
   await Promise.race([MathTex.ready, new Promise((r) => setTimeout(r, 5000))]);
   Fit.init();      // 부품·수식이 다 그려진 뒤: 넘친 장을 줄여 보인다
   Audit.init();    // ?audit도 모든 준비가 끝난 다음 실행한다
+  EditPlus.resume();   // 장 관리로 다시 열었으면 편집 모드와 그 장으로
 }
 
 function boot() {
@@ -38,7 +40,7 @@ function boot() {
   Exploragram.next = () => Nav.next();
   Exploragram.prev = () => Nav.prev();
   Exploragram.audit = () => Audit.run();
-  Exploragram._internal = { on, emit, Stage, Fit, Paper, Compat, Nav, Steps, Panels, Ask, InkGeom, InkModel, Store, Session, Tools, Ink, Toolbar, icon, Board, Settings, KeepWords, Print, Audit, Parts, TocSlide, Answer, Blank, Zoom, Expr, Stepper, MapReveal, Yearline, Sort, Quiz, Short, Order, Calc, Plot, Zip, Pptx, Source, PptFill, Timer, PopTimer, Chime, Picker, Score, Checklist, Hotspots, Poll, Labeling, Media, Anim, MathTex, Particles, Play, Editor };
+  Exploragram._internal = { on, emit, Stage, Fit, Paper, Compat, Nav, Steps, Panels, Ask, InkGeom, InkModel, Store, Session, Tools, Ink, Toolbar, icon, Board, Settings, KeepWords, Print, Audit, Parts, TocSlide, Answer, Blank, Zoom, Expr, Stepper, MapReveal, Yearline, Sort, Quiz, Short, Order, Calc, Plot, Zip, Pptx, Source, PptFill, Timer, PopTimer, Chime, Picker, Score, Checklist, Hotspots, Poll, Labeling, Media, Anim, MathTex, Particles, Play, Editor, EditPlus };
   start().then(() => readyResolve(Exploragram), (err) => {
     console.error('[exploragram]', err);
     readyResolve(Exploragram);

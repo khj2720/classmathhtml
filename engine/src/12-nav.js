@@ -95,7 +95,15 @@ const Nav = {
     const field = t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]');
     if (field && !this.fieldNav(e, field)) return;
     if (e.ctrlKey || e.metaKey || e.altKey) { emit('key', e); return; }
-    const k = e.key;
+    // PPT 리모컨(포인터)마다 보내는 키가 다르다: 미디어 키, 키 이름 없이 코드만 오는 키도 넘기기로 받는다
+    const remote = this.remoteKey(e);
+    if (remote === 'show') {   // 「슬라이드 쇼 시작」 단추(F5·Shift+F5): 새로고침 대신 전체 화면
+      e.preventDefault();
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+      return;
+    }
+    if (remote === 'black') { e.preventDefault(); Panels.shadeTo('black'); return; }   // PPT처럼 「.」도 검은 화면
+    const k = remote || e.key;
     if (/^[0-9]$/.test(k)) {
       this.digits += k;
       clearTimeout(this.digitTimer);
@@ -127,13 +135,23 @@ const Nav = {
     }
   },
 
+  remoteKey(e) {
+    const k = e.key;
+    const c = e.keyCode || e.which;
+    if (k === 'PageDown' || c === 34 || k === 'MediaTrackNext' || k === 'MediaFastForward' || k === 'NavigateNext' || k === 'BrowserForward') return 'PageDown';
+    if (k === 'PageUp' || c === 33 || k === 'MediaTrackPrevious' || k === 'MediaRewind' || k === 'NavigatePrevious' || k === 'BrowserBack') return 'PageUp';
+    if (k === 'F5' || c === 116) return 'show';
+    if (k === '.' && !e.repeat) return 'black';
+    return '';
+  },
+
   // 장 안 글 입력칸에 포커스가 있을 때 넘기기로 보낼 키인가. 글을 쓰는 키(글자, Space, Enter, 글이 있는 칸의 화살표)는 칸에 둔다.
   // 보낼 때는 칸을 놓는다(전자칠판 화면 키보드도 닫힌다). Esc는 칸만 놓는다. 엔진 창(반 이름, 코드 입력)의 칸은 건드리지 않는다.
   fieldNav(e, field) {
     if (e.ctrlKey || e.metaKey || e.altKey || !field.matches(NAV_TEXT) || !field.closest('section.slide')) return false;
     const k = e.key;
     if (k === 'Escape') { field.blur(); return false; }
-    const remote = k === 'PageDown' || k === 'PageUp';
+    const remote = ['PageDown', 'PageUp'].includes(this.remoteKey(e));
     const empty = /^Arrow(Right|Left|Up|Down)$/.test(k) && field.value === '';
     if (!remote && !empty) return false;
     field.blur();

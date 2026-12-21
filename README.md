@@ -4,6 +4,9 @@
 > 지침: https://raw.githubusercontent.com/khj2720/classmathhtml/main/guide/plain-guide.md
 > 익스플로라그램(움직이는 그림·슬라이더·퀴즈)은 선생님이 이름을 대서 요청할 때만 넣는다.
 
+> **명령줄 도구로 만들기(2.10)**: `tools/`의 추출·빌드·점검·칠판용 내보내기 도구와 비공개 수업 저장소(`lessons/`)로 집·학교를 오가며 일하는 법은 [`WORKFLOW.md`](WORKFLOW.md), AI 작성 규칙은 [`guide/AUTHORING.md`](guide/AUTHORING.md), 저장소를 읽는 AI용 규칙은 [`AGENTS.md`](AGENTS.md).
+> 엔진 2.10은 CDN `@2`(`…/classmathhtml@2/engine/exploragram.js`). 예전 `@1` 주소는 그대로 v1.0.x를 가리킨다.
+
 **ChatGPT·Gemini·Claude 웹에서 쓰기**: 수업 자료를 올리고 이렇게 쓴다.
 
 ```
